@@ -381,6 +381,20 @@
   .week-day.today{ color:var(--ink); font-weight:700; }
   .week-day.today .dot{ border-color:var(--ink-soft); }
   .week-day.today.done .dot{ border-color:var(--hanko); }
+  /* Home: stats tiles + full-width last-7-days dots in one card */
+  .streak-card{ flex-direction:column; align-items:stretch; gap:14px; padding:16px; }
+  .home-tiles{ display:flex; }
+  .home-tile{ flex:1; text-align:center; font-size:12px; color:var(--ink-soft); }
+  .home-tile + .home-tile{ border-left:1px solid var(--paper-line); }
+  .home-tile strong{ display:block; font-size:24px; font-weight:700; color:var(--ink); line-height:1.2; }
+  .home-tile.streak strong{ color:var(--hanko); }
+  .streak-card .week-dots{ margin-left:0; }
+  .streak-card .week-day{ flex:1; position:relative; font-size:12px; gap:6px; }
+  .streak-card .week-day .dot{ width:26px; height:26px; z-index:1; background:var(--card); }
+  .streak-card .week-day.today .dot{ width:30px; height:30px; }
+  .streak-card .week-day.done .dot{ background:var(--hanko); }
+  .streak-card .week-day.link .dot::before{ display:none; }
+  .streak-card .week-day.link::before{ content:""; position:absolute; left:-50%; right:50%; top:11px; height:4px; background:var(--hanko); }
   .home-stats strong{ color:var(--ink); font-size:20px; font-weight:600; margin-right:2px; }
   .row-line .pct{ width:44px; text-align:right; color:var(--ink-soft); font-size:12px; flex-shrink:0; }
   .row-line .row-caret{ font-size:11px; color:var(--ink-soft); transition:transform 0.15s; flex-shrink:0; width:12px; }
@@ -2444,9 +2458,12 @@ function renderHome(){
 
   $main.innerHTML = `
     ${welcomeHtml}
-    <p class="home-stats"><strong>${due}</strong> due · <strong>${learnedChars}/${homeChars.length}</strong> learned</p>
     <div class="streak-card">
-      ${streak > 0 ? `<div class="streak-num"><strong>${streak}</strong> day streak</div>` : ''}
+      <div class="home-tiles">
+        <div class="home-tile streak"><strong>${streak}</strong><span>day streak</span></div>
+        <div class="home-tile"><strong>${due}</strong><span>due</span></div>
+        <div class="home-tile"><strong>${learnedChars}/${homeChars.length}</strong><span>learned</span></div>
+      </div>
       <div class="week-dots">${weekDotsHtml()}</div>
     </div>
     <button class="start-btn" id="startBtn" ${primaryDisabled?'disabled':''}>${primaryLabel}</button>
