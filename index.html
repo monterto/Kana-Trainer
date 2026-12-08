@@ -655,6 +655,13 @@
   border-radius:var(--radius);}
 
   .session-end{ text-align:center; padding:40px 10px; }
+  .session-end .num.great{ color:var(--moss); }
+  .end-milestone{ display:inline-block; margin:6px 4px 0; padding:6px 14px; border-radius:var(--radius-pill); background:var(--moss); color:var(--paper); font-weight:700; font-size:15px; }
+  .end-streak{ display:flex; align-items:center; justify-content:center; gap:16px; margin:18px auto 0; padding:12px 14px; max-width:360px; background:var(--card); border:1px solid var(--paper-line); border-radius:var(--radius); }
+  .end-streak .week-dots{ margin-left:0; }
+  .end-group{ margin-top:18px; }
+  .end-label{ font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:var(--moss); margin-bottom:8px; }
+  .end-chip{ display:inline-block; margin:3px; padding:6px 10px; font-size:20px; background:var(--card); border:1px solid var(--moss); border-radius:var(--radius-sm); }
   .session-end .num{ font-size:48px; font-family:"KanaTrainer JP","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",sans-serif; }
 
   /* ---------- Stats ---------- */
@@ -1442,7 +1449,40 @@ function applySessionLimits(s){
   s.finishedKeys = new Set(); // cardKeys done for this sitting (graduated, or capped)
   s.firstResult = {};          // cardKey -> true/false, the first answer this session
   s.answers = 0;               // every answer given, retries included
+  // What was learned/unlocked at the start, so the end screen can show what changed.
+  s.startLearned = learnedKeySet();
+  s.startUnlocked = unlockedKeySet();
   return s;
+}
+
+/* "Learned" = every active direction graduated (young or mature), the same
+   rule as the home count. Keys are "script|kana". */
+function learnedKeySet(){
+  const dirs = directionsForMode();
+  const out = new Set();
+  ENABLED_SCRIPTS.forEach(s=> kanaListForScript(s).filter(isRowEnabled).forEach(item=>{
+    const t = characterTier(item, dirs);
+    if(t === 'young' || t === 'mature') out.add(s + '|' + item.kana);
+  }));
+  return out;
+}
+function unlockedKeySet(){
+  const out = new Set();
+  ENABLED_SCRIPTS.forEach(s=> unlockedRowIndexes(s).forEach(id=> out.add(s + '|' + id)));
+  return out;
+}
+/* Milestone lines for crossing a learned count, or finishing a script. */
+const LEARNED_MILESTONES = [10, 25, 50];
+function milestonesBetween(before, after){
+  const out = [];
+  LEARNED_MILESTONES.forEach(n=>{ if(before.size < n && after.size >= n) out.push(n + ' learned'); });
+  [['hiragana','All hiragana'],['katakana','All katakana']].forEach(([s,label])=>{
+    if(!ENABLED_SCRIPTS.includes(s)) return;
+    const all = kanaListForScript(s).filter(isRowEnabled).map(i=> s + '|' + i.kana);
+    const done = set => all.every(k=> set.has(k));
+    if(all.length && !done(before) && done(after)) out.push(label);
+  });
+  return out;
 }
 
 function sessionBarHtml(){
@@ -2814,10 +2854,30 @@ function renderSessionEnd(){
     ? `${firstTryRight} / ${answeredKeys.length} first try`
     : '';
   const retries = session.answers - answeredKeys.length;
+  /* Rewards: only for real sessions (previews save nothing). */
+  let rewardsHtml = '';
+  const perfect = answeredKeys.length > 0 && firstTryRight === answeredKeys.length;
+  if(!session.preview && answeredKeys.length){
+    const learnedNow = learnedKeySet();
+    const newlyLearned = [...learnedNow].filter(k=> !(session.startLearned && session.startLearned.has(k)));
+    const unlockedNow = unlockedKeySet();
+    const newlyUnlocked = [...unlockedNow].filter(k=> session.startUnlocked && !session.startUnlocked.has(k));
+    const milestones = session.startLearned ? milestonesBetween(session.startLearned, learnedNow) : [];
+    const streak = streakDays();
+    const chip = k=>{ const kana = k.split('|')[1]; return `<span class="end-chip jp">${kana}</span>`; };
+    rewardsHtml = `
+      ${milestones.map(m=>`<div class="end-milestone">${m}</div>`).join('')}
+      ${streak > 0 ? `<div class="end-streak"><div class="streak-num"><strong>${streak}</strong> day streak</div><div class="week-dots">${weekDotsHtml()}</div></div>` : ''}
+      ${newlyUnlocked.length ? `<div class="end-group"><div class="end-label">Unlocked</div>${newlyUnlocked.map(k=>{ const [s,id] = k.split('|'); const row = rowById(s,id); return row ? `<span class="end-chip ${row.optional?'':'jp'}">${rowTitle(row)}</span>` : ''; }).join('')}</div>` : ''}
+      ${newlyLearned.length ? `<div class="end-group"><div class="end-label">Learned</div>${newlyLearned.map(chip).join('')}</div>` : ''}
+    `;
+  }
+  const scoreClass = perfect || pct >= 90 ? 'great' : '';
   $main.innerHTML = `
     <div class="session-end">
-      <div class="num">${answeredKeys.length ? pct + '%' : '—'}</div>
+      <div class="num ${scoreClass}">${!answeredKeys.length ? '—' : perfect ? 'Perfect' : pct + '%'}</div>
       <p>${summary}</p>
+      ${rewardsHtml}
       ${retries > 0 ? `<p class="help">${retries} retr${retries===1?'y':'ies'}</p>` : ''}
       ${!session.preview && session.carriedOver && session.carriedOver.size ? `<p class="help">${session.carriedOver.size} carried over</p>` : ''}
       ${moreDue > 0 ? `<button class="start-btn" id="continueBtn" style="max-width:260px;margin:20px auto 0;">Keep studying (${moreDue})</button>` : ''}
