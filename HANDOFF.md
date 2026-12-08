@@ -27,7 +27,7 @@ It's hosted on GitHub Pages from `main`, has no build step and no dependencies, 
 
 ## Versioning and updates
 
-- `CACHE_NAME = 'kana-trainer-vX.YY'` in `service-worker.js`. Bump the minor number in every PR that changes app files. The current version is **v1.44**.
+- `CACHE_NAME = 'kana-trainer-vX.YY'` in `service-worker.js`. Bump the minor number in every PR that changes app files. The current version is **v1.45**.
 - The info sheet (ⓘ) shows the running version. The worker returns its `CACHE_NAME` in response to a `{type:'version'}` message.
 - The install step uses `cache: 'reload'`, so GitHub Pages' 10-minute HTTP cache can't store stale files.
 - `applyPendingUpdate()` reloads to a new version only outside a study session, so an update never kills a session in progress.
@@ -72,7 +72,7 @@ Search for these names. The sections are marked with `/* ---------- X ----------
   - The header also has a ← button on Stats, Answer key, Settings and Stickers, for iOS, which has no system back.
 - **Reload:** pull-to-refresh is off (`overscroll-behavior-y: none`). `setRoute` saves the route and `rememberSession()` saves the session kind in sessionStorage; `restoreRoute()` at init reopens that screen or restarts the same kind of session. A preview or a finished session goes Home.
 - **Home:**
-  - The stats line, then the streak card (`streakDays()`, `weekDotsHtml()`: the last 7 days ending today, with consecutive study days linked), Start, and Free study.
+  - The stats line, then one card with three tiles (day streak, due, learned) over the last 7 days as full-width dots (`streakDays()`, `weekDotsHtml()`; consecutive study days are linked), Start, and Free study.
   - Row progress (`rowProgressHtml`) shows the started rows plus the next locked row with "N more to unlock". The rest sit behind "Show all rows".
 - **End screen:** "Perfect" or a green score at 90% or above, milestone pills (`milestonesBetween`), the streak, "Unlocked", "Learned", "New sticker" and "+1 credit".
 
@@ -143,3 +143,4 @@ There's no test suite. Changes are checked by driving the page headlessly with p
 | 23 | 1.42 | Rarity colours and effects: Rare glow, SSR holo foil, Legendary gold shimmer and sparkles |
 | 24 | 1.43 | Stickers in the ☰ menu; system back navigates in-app; header back arrow |
 | 25 | 1.44 | Per-script daily credits (1/2/3), pull costs 5, rolling 7-day tracker, pull-to-refresh off, reload restores the screen or session |
+| 26 | 1.45 | Home: stats and streak in one card, full-width 7-day dots |
