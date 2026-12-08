@@ -1,0 +1,96 @@
+# Kana (香奈): character sheet
+
+**Version:** v0 (draft) · **Approved by M:** name only. Everything below is a proposal until M approves it.
+
+## Who
+
+- Name: 香奈 Kana, "Kana-chan". Sounds like 仮名 (kana, the scripts).
+- Role in the app: the mascot. Star of the achievement and collection stickers.
+- Personality in three words: cheerful, hard-working, a bit proud
+- Age range / build: young adult student (around 18–20), slim, average height
+
+## Palette (locked)
+
+Proposed values. Re-sample them from the approved turnaround and update. Prompts and checks use these exact values.
+
+| Part | Hex | Notes |
+|---|---|---|
+| Skin (base) | #FBE6D8 |  |
+| Skin (shadow) | #EDC3AE |  |
+| Hair (base) | #2B3347 | Ink navy, reads black at a glance |
+| Hair (shadow) | #1C2233 |  |
+| Eyes | #C8873A | Warm amber |
+| Outfit main | #3E5A7E | Indigo (echoes the app's --indigo) |
+| Outfit accent | #D9584A | Hanko red (echoes the app's --hanko) |
+| Cardigan | #F3EBDD | Warm cream |
+| Hairpin | #F7F3EA + #D9584A | Cream pin, red あ |
+| Line | #2A2430 | Dark plum, not pure black |
+
+## Proportions
+
+| Measure | Value |
+|---|---|
+| Head-to-body ratio | 1:6.5 (full proportions, slightly stylized) |
+| Eye height / head height | about 1/5 |
+| Eye spacing | one eye width apart |
+| Line weight at 512² | |
+
+## Fixed traits (must appear in every image)
+
+1. Shoulder-length ink-navy hair, straight, with side-swept bangs parted on **her left**
+2. A round cream hairpin with a red **あ**, on **her right** side, above the ear
+3. Amber eyes
+4. Cream cardigan over a white collared blouse, with a red ribbon tie
+5. Indigo pleated skirt (knee length)
+
+When a sticker shows her holding something, it's a brush pen with a red cap.
+
+## Never
+
+- Glasses, earrings, other hair accessories
+- Hair longer than the shoulders, ponytails, buns
+- A specific real school's uniform or crest
+- A sexualized pose or outfit, or looking younger than a student
+
+## Master prompt
+
+Copied word for word every time. Only `{SCENE}` changes. Add the style suffix from `art/style.md` at the end.
+
+```
+Kana, an original anime girl, young adult student, slim, full-body proportions (1:6.5 head-to-body).
+Shoulder-length straight ink-navy hair (#2B3347) with side-swept bangs parted on her left.
+Amber eyes (#C8873A). Round cream hairpin with a red hiragana あ on the right side of her head, above the ear.
+Cream cardigan (#F3EBDD) over a white collared blouse with a red ribbon tie (#D9584A), indigo pleated knee-length skirt (#3E5A7E).
+Dark plum line art (#2A2430), flat cel shading with one shadow tone per color.
+{SCENE}
+Match the attached character sheet exactly.
+```
+
+Negative prompt (if the tool has one):
+
+```
+glasses, earrings, ponytail, long hair, extra accessories, gradients, realistic shading, 3D, text, background, border
+```
+
+## References
+
+| File | What | Sheet version |
+|---|---|---|
+| ref/turnaround.png | Front, ¾, side, back | |
+| ref/expressions.png | 4–6 expressions | |
+| ref/poses.png | Key poses | |
+
+## Approval checklist
+
+- [ ] Every fixed trait is there
+- [ ] Nothing from the never lists (this sheet and `art/style.md`)
+- [ ] Colors match the palette next to the turnaround
+- [ ] Proportions match the turnaround
+- [ ] Hands, accessories and asymmetric details are correct (hair parting, which side a clip is on)
+- [ ] Silhouette reads at small size
+
+## Changelog
+
+| Version | Date | Change |
+|---|---|---|
+| v0 | 2026-12-08 | Draft: name picked by M, rest proposed |
