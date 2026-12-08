@@ -29,7 +29,7 @@ Generate the character with no border, then add the white edge when exporting: a
 
 Defaults. A scene slot can override one on purpose; note it in the log.
 
-- Text, letters or kana baked into the art (the app adds names). The character's own fixed traits (like Kana's 仮 pin) are fine.
+- Text, letters or kana baked into the art (the app adds names). A character's locked identity (like Kana's 仮 pin) is fine.
 - Backgrounds, frames or drop shadows (the app draws rarity effects; extra ones clash).
 - Photorealism, 3D renders, painterly texture.
 - Rarity looks in the art itself (foil, gold, glow). The app adds those by rarity.
