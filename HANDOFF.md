@@ -27,7 +27,7 @@ It's hosted on GitHub Pages from `main`, has no build step and no dependencies, 
 
 ## Versioning and updates
 
-- `CACHE_NAME = 'kana-trainer-vX.YY'` in `service-worker.js`. Bump the minor number in every PR that changes app files. The current version is **v1.43**.
+- `CACHE_NAME = 'kana-trainer-vX.YY'` in `service-worker.js`. Bump the minor number in every PR that changes app files. The current version is **v1.44**.
 - The info sheet (ⓘ) shows the running version. The worker returns its `CACHE_NAME` in response to a `{type:'version'}` message.
 - The install step uses `cache: 'reload'`, so GitHub Pages' 10-minute HTTP cache can't store stale files.
 - `applyPendingUpdate()` reloads to a new version only outside a study session, so an update never kills a session in progress.
@@ -70,8 +70,9 @@ Search for these names. The sections are marked with `/* ---------- X ----------
   - Android's system back is handled in-app. While anything but the plain home screen is showing, one extra history entry is "armed" (`armBack`/`disarmBack`/`maybeDisarm`). The `popstate` handler closes the top sheet or menu, takes a session to its summary, or returns home.
   - At plain home, back leaves the app as normal. Opening a new sheet or menu must call `armBack()`, and closing one at home should call `maybeDisarm()`.
   - The header also has a ← button on Stats, Answer key, Settings and Stickers, for iOS, which has no system back.
+- **Reload:** pull-to-refresh is off (`overscroll-behavior-y: none`). `setRoute` saves the route and `rememberSession()` saves the session kind in sessionStorage; `restoreRoute()` at init reopens that screen or restarts the same kind of session. A preview or a finished session goes Home.
 - **Home:**
-  - The stats line, then the streak card (`streakDays()`, `weekDotsHtml()`), Start, and Free study.
+  - The stats line, then the streak card (`streakDays()`, `weekDotsHtml()`: the last 7 days ending today, with consecutive study days linked), Start, and Free study.
   - Row progress (`rowProgressHtml`) shows the started rows plus the next locked row with "N more to unlock". The rest sit behind "Show all rows".
 - **End screen:** "Perfect" or a green score at 90% or above, milestone pills (`milestonesBetween`), the streak, "Unlocked", "Learned", "New sticker" and "+1 credit".
 
@@ -84,9 +85,10 @@ Search for these names. The sections are marked with `/* ---------- X ----------
   - Each has `{ id, set, name, rarity, hint, flavor, test(ctx) }`.
   - `awardAchievements()` checks them at the end of each real session (not previews).
 - **Collection (gacha):** `GACHA_STICKERS`, 30 stickers (`gacha-01`…`gacha-30`): 16 Common, 8 Uncommon, 4 Rare, 2 SSR.
-  - `grantDailyCredit()` gives 1 credit on a day's first graded answer, or 2 on every 7th streak day.
-  - `pullSticker()` costs 1 credit and picks a tier by weights 60/25/12/3 among tiers with stickers left. It never gives a duplicate.
-- **Saved state:** `state.stickers = { earned: {id: timestamp}, credits, sessions }`.
+  - `grantScriptCredit(script)` gives credits on the first graded answer of the day in each script: `SCRIPT_CREDITS` = hiragana 1, katakana 2, kanji 3. They stack, so all three in a day is 6.
+  - `grantDailyCredit()` adds 1 more on every 7th streak day. The streak counts any script.
+  - `pullSticker()` costs `PULL_COST` (5) credits and picks a tier by weights 60/25/12/3 among tiers with stickers left. It never gives a duplicate.
+- **Saved state:** `state.stickers = { earned: {id: timestamp}, credits, sessions, scriptDays: {script: date} }`.
 - **Gallery:** ☰ → Stickers (`renderStickers`).
   - Locked stickers show the art as a silhouette with a lock, or a "?" tile when there's no art yet.
   - Tapping a sticker opens `openStickerSheet()`: name, rarity, "How to unlock", and flavor (shown only when filled in).
@@ -140,3 +142,4 @@ There's no test suite. Changes are checked by driving the page headlessly with p
 | 22 | 1.41 | Sticker rarity: per-set C/U/R/SSR ladder, kanji U/R/R/Legendary; stickers for the extra rows |
 | 23 | 1.42 | Rarity colours and effects: Rare glow, SSR holo foil, Legendary gold shimmer and sparkles |
 | 24 | 1.43 | Stickers in the ☰ menu; system back navigates in-app; header back arrow |
+| 25 | 1.44 | Per-script daily credits (1/2/3), pull costs 5, rolling 7-day tracker, pull-to-refresh off, reload restores the screen or session |
