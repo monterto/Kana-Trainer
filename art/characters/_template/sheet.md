@@ -40,6 +40,8 @@ Sample the hex codes from the approved turnaround. Prompts and checks use these 
 
 ## Never
 
+Defaults. A scene slot can override any of these on purpose; note the override in `log.md`.
+
 -
 -
 

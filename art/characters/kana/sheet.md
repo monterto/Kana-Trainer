@@ -23,7 +23,7 @@ Proposed values. Re-sample them from the approved turnaround and update. Prompts
 | Outfit main | #3E5A7E | Indigo (echoes the app's --indigo) |
 | Outfit accent | #D9584A | Hanko red (echoes the app's --hanko) |
 | Cardigan | #F3EBDD | Warm cream |
-| Hairpin | #F7F3EA + #D9584A | Cream pin, red あ |
+| Hairpin | #1F3A4D + #E9E4D8 | Navy pin, cream 仮 (the app icon's colors) |
 | Line | #2A2430 | Dark plum, not pure black |
 
 ## Proportions
@@ -38,14 +38,14 @@ Proposed values. Re-sample them from the approved turnaround and update. Prompts
 ## Fixed traits (must appear in every image)
 
 1. Shoulder-length ink-navy hair, straight, with side-swept bangs parted on **her left**
-2. A round cream hairpin with a red **あ**, on **her right** side, above the ear
+2. A hairpin that is a tiny copy of the app icon: a navy rounded square with a cream **仮**, on **her right** side, above the ear (see `icon-512.png`)
 3. Amber eyes
 4. Cream cardigan over a white collared blouse, with a red ribbon tie
 5. Indigo pleated skirt (knee length)
 
-When a sticker shows her holding something, it's a brush pen with a red cap.
-
 ## Never
+
+Defaults. A scene slot can override any of these on purpose (for example a ponytail for a sports sticker); note the override in `log.md`.
 
 - Glasses, earrings, other hair accessories
 - Hair longer than the shoulders, ponytails, buns
@@ -59,11 +59,11 @@ Copied word for word every time. Only `{SCENE}` changes. Add the style suffix fr
 ```
 Kana, an original anime girl, young adult student, slim, full-body proportions (1:6.5 head-to-body).
 Shoulder-length straight ink-navy hair (#2B3347) with side-swept bangs parted on her left.
-Amber eyes (#C8873A). Round cream hairpin with a red hiragana あ on the right side of her head, above the ear.
+Amber eyes (#C8873A). Small hairpin on the right side of her head, above the ear: a navy (#1F3A4D) rounded square with a cream (#E9E4D8) kanji 仮, like a tiny app icon.
 Cream cardigan (#F3EBDD) over a white collared blouse with a red ribbon tie (#D9584A), indigo pleated knee-length skirt (#3E5A7E).
 Dark plum line art (#2A2430), flat cel shading with one shadow tone per color.
 {SCENE}
-Match the attached character sheet exactly.
+Match the attached character sheet exactly, unless the scene above says otherwise.
 ```
 
 Negative prompt (if the tool has one):
@@ -93,4 +93,4 @@ glasses, earrings, ponytail, long hair, extra accessories, gradients, realistic 
 
 | Version | Date | Change |
 |---|---|---|
-| v0 | 2026-12-08 | Draft: name picked by M, rest proposed |
+| v0 | 2026-12-08 | Draft: name picked by M, rest proposed. M: pin is the app icon's 仮, no prop, never list is overridable |
