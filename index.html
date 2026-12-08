@@ -45,6 +45,7 @@
     --indigo:#7FA6C2;
     --indigo-deep:#9DBEDA;
     --hanko:#E08370;
+    --gold:#D9B45A;
     --moss:#8FBA8E;
     --moss-young:#5C7263;
     --card:#1B2126;
@@ -61,6 +62,7 @@
     --indigo:#33526B;
     --indigo-deep:#1F3A4D;
     --hanko:#A83F32;
+    --gold:#A8812A;
     --moss:#5C7A5E;
     --moss-young:#A8BFA0;
     --card:#F7F3E8;
@@ -656,6 +658,41 @@
 
   .session-end{ text-align:center; padding:40px 10px; }
   .session-end .num.great{ color:var(--moss); }
+  .end-credit{ margin-top:14px; font-weight:700; color:var(--gold); font-size:16px; }
+  .end-stickers{ display:flex; flex-wrap:wrap; justify-content:center; gap:10px; }
+  .end-stickers .st-tile{ width:92px; }
+  /* ---------- Stickers ---------- */
+  .app-ver{ min-height:16px; user-select:none; -webkit-user-select:none; }
+  .st-grid{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+  .st-tile{ display:flex; flex-direction:column; align-items:center; gap:4px; padding:0; background:transparent; border:none; color:var(--ink); font:inherit; cursor:pointer; }
+  .st-name{ font-size:11px; color:var(--ink-soft); text-align:center; min-height:14px; line-height:1.2; }
+  .st-count{ color:var(--ink-soft); font-weight:600; margin-left:6px; letter-spacing:0; }
+  .st-art{ position:relative; width:100%; aspect-ratio:1; border-radius:var(--radius); background:var(--card); border:2px solid var(--r-col, var(--paper-line)); display:flex; align-items:center; justify-content:center; overflow:hidden; }
+  .st-art.big{ width:180px; margin:6px auto 10px; }
+  .st-art img{ position:absolute; inset:6%; width:88%; height:88%; object-fit:contain; }
+  .st-art.locked img{ filter:brightness(0); opacity:0.55; }
+  .st-art.locked{ border-color:var(--paper-line); }
+  .st-ph{ font-size:26px; font-weight:700; color:var(--r-col, var(--ink-soft)); }
+  .st-art.big .st-ph{ font-size:60px; }
+  .st-art.locked .st-ph{ color:var(--ink-soft); opacity:0.6; }
+  .st-lock{ position:absolute; right:4px; bottom:2px; font-size:13px; }
+  .r-common{ --r-col:var(--ink-soft); }
+  .r-uncommon{ --r-col:var(--moss); }
+  .r-rare{ --r-col:var(--indigo); }
+  .r-ssr{ --r-col:var(--gold); }
+  .rarity-badge{ display:inline-block; padding:3px 10px; border-radius:var(--radius-pill); border:1px solid var(--r-col); color:var(--r-col); font-size:12px; font-weight:700; letter-spacing:0.04em; }
+  .st-sheet{ text-align:center; }
+  .st-sheet h2{ margin:4px 0 8px; }
+  .st-how{ margin-top:16px; font-size:15px; }
+  .st-flavor{ font-style:italic; color:var(--ink-soft); margin:14px 0 0; }
+  .st-sheet .start-btn{ margin-top:20px; }
+  .st-new{ font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--gold); }
+  .st-sheet.celebrate .st-art{ animation:stPop 0.6s cubic-bezier(.2,1.6,.4,1) both; }
+  @keyframes stPop{ from{ transform:scale(0.3) rotate(-12deg); opacity:0; } to{ transform:scale(1) rotate(0); opacity:1; } }
+  .st-credits{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:16px; padding:12px 14px; background:var(--card); border:1px solid var(--paper-line); border-radius:var(--radius); }
+  .st-credits strong{ color:var(--gold); font-size:20px; margin-left:6px; }
+  .st-pull{ width:auto; padding:10px 28px; margin:0; }
+  .st-creator{ color:var(--gold); margin:0 0 10px; }
   .end-milestone{ display:inline-block; margin:6px 4px 0; padding:6px 14px; border-radius:var(--radius-pill); background:var(--moss); color:var(--paper); font-weight:700; font-size:15px; }
   .end-streak{ display:flex; align-items:center; justify-content:center; gap:16px; margin:18px auto 0; padding:12px 14px; max-width:360px; background:var(--card); border:1px solid var(--paper-line); border-radius:var(--radius); }
   .end-streak .week-dots{ margin-left:0; }
@@ -772,7 +809,7 @@
       <li>Basic settings cover most needs. Advanced changes pacing.</li>
     </ul>
     <button class="start-btn" id="infoCloseBtn" type="button">Close</button>
-    <div class="app-ver" id="appVersion"></div>
+    <div class="app-ver" id="appVerRow"><span id="appVersion"></span><span id="creatorFlag"></span></div>
   </div>
 </div>
 
@@ -1034,6 +1071,7 @@ function markStudiedToday(){
   if(!state.studyDays.includes(t)){
     state.studyDays.push(t);
     if(state.studyDays.length > 400) state.studyDays = state.studyDays.slice(-400);
+    grantDailyCredit();
   }
 }
 function streakDays(){
@@ -1085,6 +1123,7 @@ function freshState(){
     rowOverrides: { hiragana:{}, katakana:{}, kanji:{} },  // per script: rowId -> 'unlock' | 'lock'
     seenWelcome: false,      // first-run guide on the Study tab dismissed
     studyDays: [],           // local dates (YYYY-MM-DD) with at least one graded answer, for the streak
+    stickers: { earned:{}, credits:0, sessions:0 },  // earned: stickerId -> timestamp
     createdAt: Date.now()
   };
 }
@@ -1168,6 +1207,10 @@ function migrateState(raw){
   }
 
   if(!Array.isArray(raw.studyDays)) raw.studyDays = [];
+  if(!raw.stickers || typeof raw.stickers !== 'object') raw.stickers = {};
+  if(!raw.stickers.earned || typeof raw.stickers.earned !== 'object') raw.stickers.earned = {};
+  if(typeof raw.stickers.credits !== 'number') raw.stickers.credits = 0;
+  if(typeof raw.stickers.sessions !== 'number') raw.stickers.sessions = 0;
   if(typeof raw.newIntroducedToday === 'number'){
     raw.newIntroducedToday = { hiragana: raw.newIntroducedToday, katakana: 0, kanji: 0 };
   } else if(!raw.newIntroducedToday){
@@ -1452,6 +1495,8 @@ function applySessionLimits(s){
   // What was learned/unlocked at the start, so the end screen can show what changed.
   s.startLearned = learnedKeySet();
   s.startUnlocked = unlockedKeySet();
+  s.startLeeches = Object.values(state.cards).filter(isLeech).map(c=> cardKey(c.kana, c.direction));
+  s.creditGain = 0;
   return s;
 }
 
@@ -1930,7 +1975,7 @@ function setRoute(r){
     });
   }
   document.querySelectorAll('.menu-panel button[data-route]').forEach(b=>{
-    const isActive = b.dataset.route === r || (b.dataset.route==='home' && (r==='study' || r==='end'));
+    const isActive = b.dataset.route === r || (b.dataset.route==='home' && (r==='study' || r==='end')) || (b.dataset.route==='settings' && r==='stickers');
     b.classList.toggle('active', isActive);
   });
   closeMenu();
@@ -1970,6 +2015,25 @@ function showAppVersion(){
   }
 }
 function closeInfo(){ infoSheet.hidden = true; infoBtn.focus(); }
+/* 7 quick taps on the version line toggle creator mode. */
+(function(){
+  const row = document.getElementById('appVerRow');
+  const flag = document.getElementById('creatorFlag');
+  const showFlag = ()=>{ flag.textContent = isCreator() ? ' · Creator mode' : ''; };
+  let taps = 0, last = 0;
+  row.addEventListener('click', ()=>{
+    const now = Date.now();
+    taps = (now - last < 1500) ? taps + 1 : 1;
+    last = now;
+    if(taps >= 7){
+      taps = 0;
+      setCreator(!isCreator());
+      showFlag();
+      if(route === 'stickers') renderStickers();
+    }
+  });
+  showFlag();
+})();
 infoBtn.onclick = openInfo;
 document.getElementById('infoCloseBtn').onclick = closeInfo;
 infoSheet.addEventListener('click', e=>{ if(e.target === infoSheet) closeInfo(); });
@@ -2029,6 +2093,7 @@ function render(){
   else if(route==='settings') renderSettings();
   else if(route==='reference') renderReference();
   else if(route==='end') renderSessionEnd();
+  else if(route==='stickers') renderStickers();
 }
 
 /* ---------- Study tab ---------- */
@@ -2865,7 +2930,16 @@ function renderSessionEnd(){
     const milestones = session.startLearned ? milestonesBetween(session.startLearned, learnedNow) : [];
     const streak = streakDays();
     const chip = k=>{ const kana = k.split('|')[1]; return `<span class="end-chip jp">${kana}</span>`; };
+    /* Award once per session, even if this screen is drawn again. */
+    if(!session.stickersAwarded){
+      session.stickersAwarded = true;
+      const comeback = (session.startLeeches || []).some(k=>{ const c = state.cards[k]; return c && !isLeech(c) && c.phase === 'review'; });
+      session.newStickers = awardAchievements({ perfect10: perfect && answeredKeys.length >= 10, comeback });
+    }
+    const newStickers = session.newStickers || [];
     rewardsHtml = `
+      ${newStickers.length ? `<div class="end-group"><div class="end-label">New sticker</div><div class="end-stickers">${newStickers.map(id=>{ const st = stickerById(id); return `<button class="st-tile" data-sticker="${id}" type="button">${stickerArtHtml(st,false,false)}<span class="st-name">${stickerName(st)}</span></button>`; }).join('')}</div></div>` : ''}
+      ${session.creditGain ? `<div class="end-credit">+${session.creditGain} credit${session.creditGain>1?'s':''}</div>` : ''}
       ${milestones.map(m=>`<div class="end-milestone">${m}</div>`).join('')}
       ${streak > 0 ? `<div class="end-streak"><div class="streak-num"><strong>${streak}</strong> day streak</div><div class="week-dots">${weekDotsHtml()}</div></div>` : ''}
       ${newlyUnlocked.length ? `<div class="end-group"><div class="end-label">Unlocked</div>${newlyUnlocked.map(k=>{ const [s,id] = k.split('|'); const row = rowById(s,id); return row ? `<span class="end-chip ${row.optional?'':'jp'}">${rowTitle(row)}</span>` : ''; }).join('')}</div>` : ''}
@@ -2886,7 +2960,217 @@ function renderSessionEnd(){
   `;
   const continueBtn = document.getElementById('continueBtn');
   if(continueBtn) continueBtn.onclick = ()=> startSession(true, scriptMode);
+  document.querySelectorAll('.session-end [data-sticker]').forEach(b=> b.onclick = ()=> openStickerSheet(b.dataset.sticker, true));
   document.getElementById('doneBtn').onclick = ()=>{ session=null; setRoute('home'); };
+}
+
+/* ============================= STICKERS =============================
+   Two kinds:
+   - Achievement stickers, earned by meeting a goal (checked at the end of
+     each real session). Grouped in sets; each has a rarity (a difficulty
+     proxy), an unlock hint, and a flavor line (empty until the art exists).
+   - Collection stickers, pulled at random with credits. Studying on a day
+     gives 1 credit (2 on every 7th streak day). Pulls never repeat.
+   Art: stickers/<id>.png (transparent cutouts). Until a file exists a
+   placeholder tile is shown; locked stickers show the art as a silhouette.
+   To add a name or flavor line, fill in the fields below. */
+const STICKER_SETS = [
+  { id:'general',  label:'General' },
+  { id:'hiragana', label:'Hiragana' },
+  { id:'katakana', label:'Katakana' },
+  { id:'kanji',    label:'Kanji' }
+];
+const RARITY_LABEL = { common:'Common', uncommon:'Uncommon', rare:'Rare', ssr:'SSR' };
+const RARITY_ORDER = ['common','uncommon','rare','ssr'];
+
+function scriptLearnedCount(ctx, script){ return [...ctx.learned].filter(k=> k.startsWith(script + '|')).length; }
+function scriptAllLearned(ctx, script){
+  if(!ENABLED_SCRIPTS.includes(script)) return false;
+  const all = kanaListForScript(script).filter(isRowEnabled);
+  return all.length > 0 && all.every(i=> ctx.learned.has(script + '|' + i.kana));
+}
+function scriptRowLearned(ctx, script){
+  if(!ENABLED_SCRIPTS.includes(script)) return false;
+  const items = kanaListForScript(script);
+  return SCRIPT_DEFS[script].rows.filter(isRowEnabled).some(row=>{
+    const rowItems = items.filter(i=> i.rowId === row.id);
+    return rowItems.length > 0 && rowItems.every(i=> ctx.learned.has(script + '|' + i.kana));
+  });
+}
+
+const ACHIEVEMENT_STICKERS = [
+  { id:'gen-first-steps',  set:'general', name:'First steps',  rarity:'common',   hint:'Finish a session',          flavor:'', test: c=> c.sessions >= 1 },
+  { id:'gen-streak-3',     set:'general', name:'3 days',       rarity:'common',   hint:'Study 3 days in a row',     flavor:'', test: c=> c.streak >= 3 },
+  { id:'gen-streak-7',     set:'general', name:'7 days',       rarity:'uncommon', hint:'Study 7 days in a row',     flavor:'', test: c=> c.streak >= 7 },
+  { id:'gen-streak-30',    set:'general', name:'30 days',      rarity:'ssr',      hint:'Study 30 days in a row',    flavor:'', test: c=> c.streak >= 30 },
+  { id:'gen-perfect',      set:'general', name:'Perfect',      rarity:'uncommon', hint:'Get every card right first try (10+ cards)', flavor:'', test: c=> c.perfect10 },
+  { id:'gen-comeback',     set:'general', name:'Comeback',     rarity:'rare',     hint:'Clear a trouble spot',      flavor:'', test: c=> c.comeback },
+  { id:'gen-reviews-100',  set:'general', name:'100 reviews',  rarity:'common',   hint:'Answer 100 cards',          flavor:'', test: c=> c.reviews >= 100 },
+  { id:'gen-reviews-1000', set:'general', name:'1000 reviews', rarity:'rare',     hint:'Answer 1,000 cards',        flavor:'', test: c=> c.reviews >= 1000 },
+  { id:'hira-first-row',   set:'hiragana', name:'First row',    rarity:'common',   hint:'Learn a full hiragana row', flavor:'', test: c=> scriptRowLearned(c,'hiragana') },
+  { id:'hira-10',          set:'hiragana', name:'10 learned',   rarity:'common',   hint:'Learn 10 hiragana',         flavor:'', test: c=> scriptLearnedCount(c,'hiragana') >= 10 },
+  { id:'hira-25',          set:'hiragana', name:'25 learned',   rarity:'uncommon', hint:'Learn 25 hiragana',         flavor:'', test: c=> scriptLearnedCount(c,'hiragana') >= 25 },
+  { id:'hira-all',         set:'hiragana', name:'All hiragana', rarity:'rare',     hint:'Learn every hiragana',      flavor:'', test: c=> scriptAllLearned(c,'hiragana') },
+  { id:'kata-first-row',   set:'katakana', name:'First row',    rarity:'common',   hint:'Learn a full katakana row', flavor:'', test: c=> scriptRowLearned(c,'katakana') },
+  { id:'kata-10',          set:'katakana', name:'10 learned',   rarity:'common',   hint:'Learn 10 katakana',         flavor:'', test: c=> scriptLearnedCount(c,'katakana') >= 10 },
+  { id:'kata-25',          set:'katakana', name:'25 learned',   rarity:'uncommon', hint:'Learn 25 katakana',         flavor:'', test: c=> scriptLearnedCount(c,'katakana') >= 25 },
+  { id:'kata-all',         set:'katakana', name:'All katakana', rarity:'rare',     hint:'Learn every katakana',      flavor:'', test: c=> scriptAllLearned(c,'katakana') },
+  { id:'kanji-first',      set:'kanji',   name:'First kanji',  rarity:'common',   hint:'Learn a kanji',             flavor:'', test: c=> scriptLearnedCount(c,'kanji') >= 1 },
+  { id:'kanji-10',         set:'kanji',   name:'10 learned',   rarity:'uncommon', hint:'Learn 10 kanji',            flavor:'', test: c=> scriptLearnedCount(c,'kanji') >= 10 },
+  { id:'kanji-25',         set:'kanji',   name:'25 learned',   rarity:'rare',     hint:'Learn 25 kanji',            flavor:'', test: c=> scriptLearnedCount(c,'kanji') >= 25 },
+  { id:'kanji-all',        set:'kanji',   name:'All kanji',    rarity:'ssr',      hint:'Learn every kanji',         flavor:'', test: c=> scriptAllLearned(c,'kanji') }
+];
+/* Collection pool: 16 Common, 8 Uncommon, 4 Rare, 2 SSR. Names and flavor
+   come with the art; until then they show as numbers. */
+const GACHA_STICKERS = Array.from({ length:30 }, (_, i)=>({
+  id: 'gacha-' + String(i+1).padStart(2,'0'),
+  num: i + 1,
+  rarity: i < 16 ? 'common' : i < 24 ? 'uncommon' : i < 28 ? 'rare' : 'ssr',
+  name: '',
+  flavor: ''
+}));
+const GACHA_WEIGHTS = { common:60, uncommon:25, rare:12, ssr:3 };
+const ALL_STICKERS = ACHIEVEMENT_STICKERS.concat(GACHA_STICKERS);
+function stickerById(id){ return ALL_STICKERS.find(s=> s.id === id); }
+function isGacha(st){ return st.id.startsWith('gacha-'); }
+function stickerName(st){ return st.name || (isGacha(st) ? '#' + st.num : ''); }
+
+function ensureStickerState(){
+  if(!state.stickers || typeof state.stickers !== 'object') state.stickers = {};
+  const s = state.stickers;
+  if(!s.earned || typeof s.earned !== 'object') s.earned = {};
+  if(typeof s.credits !== 'number') s.credits = 0;
+  if(typeof s.sessions !== 'number') s.sessions = 0;
+  return s;
+}
+function hasSticker(id){ return !!ensureStickerState().earned[id]; }
+
+/* Creator mode: shows every sticker and replays the unlock moment. Kept in
+   its own localStorage key, so it is never part of progress or Export. */
+function isCreator(){ try { return localStorage.getItem('kanaTrainerCreator') === '1'; } catch(e){ return false; } }
+function setCreator(on){ try { on ? localStorage.setItem('kanaTrainerCreator','1') : localStorage.removeItem('kanaTrainerCreator'); } catch(e){} }
+
+/* Called when a day's first graded answer is recorded. */
+function grantDailyCredit(){
+  const s = ensureStickerState();
+  const streak = streakDays();
+  const n = (streak > 0 && streak % 7 === 0) ? 2 : 1;
+  s.credits += n;
+  if(session && !session.preview) session.creditGain = (session.creditGain || 0) + n;
+}
+
+/* End of a real session: count it and award every achievement now met. */
+function awardAchievements(info){
+  const s = ensureStickerState();
+  s.sessions++;
+  const ctx = {
+    sessions: s.sessions,
+    streak: streakDays(),
+    perfect10: !!info.perfect10,
+    comeback: !!info.comeback,
+    reviews: state.totals.reviews,
+    learned: learnedKeySet()
+  };
+  const fresh = [];
+  ACHIEVEMENT_STICKERS.forEach(st=>{
+    if(!s.earned[st.id] && st.test(ctx)){ s.earned[st.id] = Date.now(); fresh.push(st.id); }
+  });
+  persistState();
+  return fresh;
+}
+
+function pullSticker(){
+  const s = ensureStickerState();
+  if(s.credits < 1) return null;
+  const left = GACHA_STICKERS.filter(st=> !s.earned[st.id]);
+  if(!left.length) return null;
+  const tiers = RARITY_ORDER.filter(r=> left.some(st=> st.rarity === r));
+  const total = tiers.reduce((n,r)=> n + GACHA_WEIGHTS[r], 0);
+  let roll = Math.random() * total, tier = tiers[tiers.length-1];
+  for(const r of tiers){ if(roll < GACHA_WEIGHTS[r]){ tier = r; break; } roll -= GACHA_WEIGHTS[r]; }
+  const pool = left.filter(st=> st.rarity === tier);
+  const st = pool[Math.floor(Math.random() * pool.length)];
+  s.credits -= 1;
+  s.earned[st.id] = Date.now();
+  persistState();
+  return st;
+}
+
+function stickerArtHtml(st, locked, big){
+  return `<div class="st-art r-${st.rarity} ${locked?'locked':''} ${big?'big':''}">
+    <span class="st-ph">${locked ? '?' : '★'}</span>
+    <img src="stickers/${st.id}.png" alt="" loading="lazy" onerror="this.remove()">
+    ${locked ? '<span class="st-lock">🔒</span>' : ''}
+  </div>`;
+}
+
+function openStickerSheet(id, celebrate){
+  const st = stickerById(id);
+  if(!st) return;
+  const creator = isCreator();
+  const owned = hasSticker(id) || creator;
+  const gacha = isGacha(st);
+  let el = document.getElementById('stickerSheet');
+  if(!el){
+    el = document.createElement('div');
+    el.id = 'stickerSheet';
+    el.className = 'sheet-backdrop';
+    document.body.appendChild(el);
+    el.addEventListener('click', e=>{ if(e.target === el) el.hidden = true; });
+  }
+  const name = (gacha && !owned) ? '?' : stickerName(st);
+  el.innerHTML = `
+    <div class="sheet st-sheet ${celebrate?'celebrate':''}" role="dialog" aria-modal="true">
+      ${celebrate ? '<div class="st-new">New sticker</div>' : ''}
+      ${stickerArtHtml(st, !owned, true)}
+      <h2>${name}</h2>
+      <span class="rarity-badge r-${st.rarity}">${RARITY_LABEL[st.rarity]}</span>
+      ${!gacha ? `<div class="st-how"><div class="end-label">How to unlock</div>${st.hint}</div>` : ''}
+      ${st.flavor && owned ? `<p class="st-flavor">${st.flavor}</p>` : ''}
+      <button class="start-btn" id="stickerCloseBtn" type="button">Close</button>
+    </div>`;
+  el.hidden = false;
+  document.getElementById('stickerCloseBtn').onclick = ()=>{ el.hidden = true; };
+}
+
+let stickerTab = 'achievements';
+function renderStickers(){
+  const s = ensureStickerState();
+  const creator = isCreator();
+  const shown = st=> creator || !!s.earned[st.id];
+  const tile = st=> `<button class="st-tile" data-sticker="${st.id}" type="button">
+      ${stickerArtHtml(st, !shown(st), false)}
+      <span class="st-name">${(isGacha(st) && !shown(st)) ? '' : stickerName(st)}</span>
+    </button>`;
+  const section = (label, list)=> `
+    <h3 class="stats-h">${label} <span class="st-count">${list.filter(st=> s.earned[st.id]).length} / ${list.length}</span></h3>
+    <div class="st-grid">${list.map(tile).join('')}</div>`;
+
+  let body;
+  if(stickerTab === 'achievements'){
+    body = STICKER_SETS.map(set=> section(set.label, ACHIEVEMENT_STICKERS.filter(st=> st.set === set.id))).join('');
+  } else {
+    const left = GACHA_STICKERS.filter(st=> !s.earned[st.id]).length;
+    body = `
+      <div class="st-credits">
+        <span>Credits <strong>${s.credits}</strong></span>
+        ${left ? `<button class="start-btn st-pull" id="pullBtn" type="button" ${s.credits < 1 ? 'disabled' : ''}>Pull</button>` : ''}
+      </div>
+      ${section('Collection', GACHA_STICKERS)}`;
+  }
+  $main.innerHTML = `
+    ${creator ? '<p class="help st-creator">Creator mode</p>' : ''}
+    ${choiceRow('data-st-tab', [['achievements','Achievements'],['collection','Collection']], stickerTab)}
+    ${body}`;
+  document.querySelectorAll('[data-st-tab]').forEach(b=> b.onclick = ()=>{ stickerTab = b.dataset.stTab; renderStickers(); });
+  document.querySelectorAll('[data-sticker]').forEach(b=> b.onclick = ()=> openStickerSheet(b.dataset.sticker, creator));
+  const pullBtn = document.getElementById('pullBtn');
+  if(pullBtn) pullBtn.onclick = ()=>{
+    const st = pullSticker();
+    if(!st) return;
+    renderStickers();
+    openStickerSheet(st.id, true);
+  };
 }
 
 /* ---------- Answer key ---------- */
@@ -3224,6 +3508,9 @@ function renderSettings(){
 
     <h3 class="settings-section">Progress</h3>
     <div class="field">
+      <button class="start-btn" id="stickersBtn" type="button" style="max-width:260px;">Stickers</button>
+    </div>
+    <div class="field">
       <div class="io-row">
         <button class="primary" id="exportBtn">Export</button>
         <button id="importBtn">Import</button>
@@ -3357,6 +3644,7 @@ function renderSettings(){
   };
 
   document.getElementById('exportBtn').onclick = exportProgress;
+  document.getElementById('stickersBtn').onclick = ()=> setRoute('stickers');
   document.getElementById('importBtn').onclick = ()=> document.getElementById('importFile').click();
 
   confirmTap(document.getElementById('resetBtn'), 'Reset progress', ()=>{
