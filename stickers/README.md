@@ -24,14 +24,17 @@ Names, rarity, unlock hints and flavor text live in `index.html`
 | hira-10 | Hiragana | 10 learned | Uncommon |
 | hira-25 | Hiragana | 25 learned | Rare |
 | hira-all | Hiragana | All hiragana | SSR |
+| hira-youon | Hiragana | Youon | Rare |
 | kata-first-row | Katakana | First row | Common |
 | kata-10 | Katakana | 10 learned | Uncommon |
 | kata-25 | Katakana | 25 learned | Rare |
 | kata-all | Katakana | All katakana | SSR |
+| kata-youon | Katakana | Youon | Rare |
 | kanji-first | Kanji | First kanji | Uncommon |
 | kanji-10 | Kanji | 10 learned | Rare |
 | kanji-25 | Kanji | 25 learned | Rare |
-| kanji-all | Kanji | All kanji | UR |
+| kanji-all | Kanji | All kanji | Legendary |
+| kanji-travel | Kanji | Travel kanji | SSR |
 
 ## Collection (gacha) stickers
 
