@@ -566,15 +566,33 @@
     color:var(--ink-soft);
     margin-top:3px;
   }
+  .ref-top{
+    position:sticky; top:0; z-index:5;
+    background:var(--paper);
+    padding:10px 0 4px; margin:-10px 0 14px;
+    display:flex; flex-direction:column; gap:10px;
+  }
+  .ref-search{
+    width:100%; font-size:16px; padding:10px 12px;
+    background:var(--card); color:var(--ink);
+    border:1px solid var(--paper-line); border-radius:var(--radius-sm); outline:none;
+  }
+  .ref-search:focus{ border-color:var(--indigo); }
+  .ref-grid.chart.c5{ grid-template-columns:repeat(5,minmax(0,1fr)); }
+  .ref-grid.chart.c3{ grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .ref-cell .r{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .ref-cell.t-learning{ box-shadow:inset 0 -3px 0 var(--indigo); }
+  .ref-cell.t-young{ box-shadow:inset 0 -3px 0 var(--moss-young); }
+  .ref-cell.t-mature{ box-shadow:inset 0 -3px 0 var(--moss); }
+  .ref-cell.locked{ opacity:0.45; }
+  .ref-cell.miss{ visibility:hidden; }
+  .ref-section[hidden]{ display:none; }
+  .ref-practice{ flex-shrink:0; align-self:center; }
   .ref-detail{
-    position:sticky;
-    top:0;
-    z-index:5;
     background:var(--card);
     border:1px solid var(--paper-line);
     border-radius:var(--radius);
     padding:14px 16px;
-    margin-bottom:18px;
     min-height:26px;
     display:flex;
     align-items:center;
@@ -2644,17 +2662,52 @@ function renderReference(){
   renderReferenceFor(current);
 }
 
+/* Kana rows are laid out as a chart: five columns by vowel (a i u e o),
+   with blanks where a row has gaps (や, わ), so columns line up down the
+   page like a printed chart. ん sits on its own line. Youon rows use
+   three columns (ya yu yo). Kanji keep a plain grid. */
+const VOWEL_COL = { a:0, i:1, u:2, e:3, o:4 };
+function chartSlots(row){
+  if(row.optional){ return { cols:3, slots: row.items.slice() }; }
+  const slots = [null,null,null,null,null];
+  const extra = [];
+  row.items.forEach(it=>{
+    const last = it[1].slice(-1);
+    if(it[1] === 'n') extra.push(it);
+    else slots[VOWEL_COL[last]] = it;
+  });
+  if(extra.length) slots.push(...extra, null, null, null, null);
+  return { cols:5, slots };
+}
+
+function refCellHtml(scriptId, row, it, locked, directions){
+  const [kana, romaji, meaning] = it;
+  const item = ALL_KANA_LIST.find(k=>k.kana===kana && k.script===scriptId);
+  const tier = locked ? 'new' : characterTier(item, directions);
+  const label = scriptId === 'kanji' ? acceptedMeanings(meaning)[0] : romaji;
+  const forms = acceptedForms(item);
+  const search = [kana, romaji, ...forms.readingAlts, forms.meaning, ...forms.meaningAlts].join(' ').toLowerCase();
+  return `<button class="ref-cell t-${tier} ${locked?'locked':''}" data-kana="${kana}" data-row="${row.id}" data-search="${search}"><div class="k jp">${kana}</div><div class="r">${label}</div></button>`;
+}
+
 function renderReferenceFor(scriptId){
   const isKanji = scriptId === 'kanji';
   const def = SCRIPT_DEFS[scriptId];
   const rows = def.rows.filter(isRowEnabled);
+  const unlocked = unlockedRowIndexes(scriptId);
+  const directions = directionsForMode();
   const sections = rows.map(row=>{
-    const cells = row.items.map(([kana, romaji, meaning])=>
-      `<button class="ref-cell" data-kana="${kana}"><div class="k jp">${kana}</div><div class="r">${isKanji ? meaning : romaji}</div></button>`
-    ).join('');
-    return `<div class="ref-section">
+    const locked = !unlocked.has(row.id);
+    let grid;
+    if(isKanji){
+      grid = `<div class="ref-grid">${row.items.map(it=>refCellHtml(scriptId,row,it,locked,directions)).join('')}</div>`;
+    } else {
+      const { cols, slots } = chartSlots(row);
+      grid = `<div class="ref-grid chart c${cols}">${slots.map(it=> it ? refCellHtml(scriptId,row,it,locked,directions) : '<div class="ref-blank"></div>').join('')}</div>`;
+    }
+    return `<div class="ref-section" data-section="${row.id}">
       <h3>${row.label}</h3>
-      <div class="ref-grid">${cells}</div>
+      ${grid}
     </div>`;
   }).join('');
 
@@ -2665,11 +2718,13 @@ function renderReferenceFor(scriptId){
   const helpText = isKanji
     ? 'Meaning shown by default — tap a character to see its reading.'
     : 'Tap a character to see every spelling accepted when typing.';
+  const helpHtml = `<p class="help" style="margin:0;">${helpText}</p>`;
 
   $main.innerHTML = `
-    <div class="choice-row" style="margin-bottom:16px;">${tabsHtml}</div>
-    <div class="ref-detail" id="refDetail">
-      <p class="help" style="margin:0;">${helpText}</p>
+    <div class="ref-top">
+      <div class="choice-row">${tabsHtml}</div>
+      <input type="search" id="refSearch" class="ref-search" placeholder="Search" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div class="ref-detail" id="refDetail">${helpHtml}</div>
     </div>
     ${sections}
   `;
@@ -2678,22 +2733,55 @@ function renderReferenceFor(scriptId){
     b.onclick = ()=> renderReferenceFor(b.dataset.refscript);
   });
 
+  /* Search hides non-matching cells but keeps chart cells' places
+     (visibility), so columns stay lined up; empty sections are hidden. */
+  const searchEl = document.getElementById('refSearch');
+  searchEl.addEventListener('input', ()=>{
+    const q = searchEl.value.trim().toLowerCase();
+    const qr = normalizeRomaji(q);
+    document.querySelectorAll('.ref-section').forEach(sec=>{
+      let any = false;
+      sec.querySelectorAll('.ref-cell').forEach(c=>{
+        const hay = c.dataset.search;
+        const hit = !q || hay.includes(q) || (qr && hay.split(' ').some(w=>normalizeRomaji(w).startsWith(qr)));
+        c.classList.toggle('miss', !hit);
+        if(hit) any = true;
+      });
+      sec.hidden = !any;
+    });
+  });
+
+  const detail = document.getElementById('refDetail');
   document.querySelectorAll('.ref-cell').forEach(btn=>{
     btn.onclick = ()=>{
+      if(btn.classList.contains('active')){
+        btn.classList.remove('active');
+        detail.innerHTML = helpHtml;
+        return;
+      }
       document.querySelectorAll('.ref-cell.active').forEach(b=>b.classList.remove('active'));
       btn.classList.add('active');
       const kana = btn.dataset.kana;
-      const item = ALL_KANA_LIST.find(k=>k.kana===kana);
+      const item = ALL_KANA_LIST.find(k=>k.kana===kana && k.script===scriptId);
       const forms = acceptedForms(item);
       const alts = list => list.length ? ' <span class="ref-detail-alts">(' + list.join(', ') + ')</span>' : '';
-      const detail = document.getElementById('refDetail');
       detail.innerHTML = `
         <div class="ref-detail-kana jp">${kana}</div>
         <div class="ref-detail-body">
           <div class="ref-detail-primary">${forms.reading}${alts(forms.readingAlts)}</div>
           ${forms.meaning ? `<div class="ref-detail-meaning">${forms.meaning}${alts(forms.meaningAlts)}</div>` : ''}
         </div>
+        <button class="reset-one ref-practice" id="refPracticeBtn" type="button">Practice row</button>
       `;
+      /* Unlocked row with studied cards: Free study of that row.
+         Locked, or nothing studied yet (Free study would be empty): Preview. */
+      document.getElementById('refPracticeBtn').onclick = ()=>{
+        const rowId = btn.dataset.row;
+        const studied = unlockedRowIndexes(scriptId).has(rowId) && Object.values(state.cards).some(c=>
+          c.script===scriptId && c.rowId===rowId && c.phase!=='new' && directions.includes(c.direction));
+        if(studied) startFreeStudy(scriptId, rowId);
+        else startRowPreview(scriptId, rowId);
+      };
     };
   });
 }
