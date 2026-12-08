@@ -104,10 +104,15 @@
     white-space:nowrap;
   }
   h1 .kana-mark{ color:var(--indigo); }
+  /* Phones: just the 仮 mark; the name stays readable to screen readers. */
+  @media (max-width:430px){
+    h1 .title-text{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  }
   .title-wrap{ display:flex; align-items:center; gap:8px; min-width:0; }
   @media (max-width:430px){
     header{ padding-left:14px; padding-right:14px; }
-    h1{ font-size:18px; letter-spacing:0; }
+    h1{ font-size:24px; letter-spacing:0; }
+    .mode-pill{ margin-left:auto; }
     .title-row{ gap:8px; }
     .mode-pill{ padding:6px 10px; font-size:14px; gap:4px; }
     .menu-btn{ padding:7px 10px; }
@@ -354,6 +359,11 @@
   .row-line .seg-young{ background:var(--moss-young); }
   .row-line .seg-learning{ background:var(--indigo); }
   .row-line .locked{ color:var(--paper-line); }
+  .row-line .unlock-hint{ flex:1; font-size:12px; color:var(--ink-soft); text-align:right; }
+  .more-rows[hidden]{ display:none; }
+  .rows-toggle{ margin-top:12px; }
+  .home-stats{ margin:0 0 14px; font-size:14px; color:var(--ink-soft); }
+  .home-stats strong{ color:var(--ink); font-size:20px; font-weight:600; margin-right:2px; }
   .row-line .pct{ width:44px; text-align:right; color:var(--ink-soft); font-size:12px; flex-shrink:0; }
   .row-line .row-caret{ font-size:11px; color:var(--ink-soft); transition:transform 0.15s; flex-shrink:0; width:12px; }
   .row-line[aria-expanded="true"] .row-caret{ transform:rotate(180deg); }
@@ -693,7 +703,7 @@
 <header>
   <div class="title-row">
     <div class="title-wrap">
-      <h1><span class="jp kana-mark">仮</span> Kana Trainer</h1>
+      <h1><span class="jp kana-mark">仮</span><span class="title-text"> Kana Trainer</span></h1>
       <button class="info-btn" id="infoBtn" type="button" aria-label="How it works" aria-haspopup="dialog">ⓘ</button>
     </div>
     <div class="mode-switcher">
@@ -1928,7 +1938,22 @@ function rowProgressHtml(scriptId){
   const items = kanaListForScript(scriptId);
   const TIER_LABEL = { new:'New', learning:'Learning', young:'Reviewing', mature:'Learned' };
 
-  return activeRows.map(row=>{
+  /* Only the started rows and the next locked one are shown; the other
+     locked rows sit behind "Show all rows". */
+  const firstLocked = activeRows.find(r=> !unlocked.has(r.id));
+  const overrides = (state.rowOverrides && state.rowOverrides[scriptId]) || {};
+  /* A row unlocks on its own once every character in every row before it
+     has graduated, so the hint counts the characters still short of that. */
+  let unlockHint = '';
+  if(firstLocked && overrides[firstLocked.id] !== 'lock'){
+    const before = activeRows.slice(0, activeRows.indexOf(firstLocked)).map(r=>r.id);
+    const short = items.filter(k=> before.includes(k.rowId) && !directions.every(dir=>{
+      const c = state.cards[cardKey(k.kana, dir)];
+      return c && c.phase === 'review';
+    })).length;
+    if(short > 0) unlockHint = `${short} more to unlock`;
+  }
+  const lines = activeRows.map(row=>{
     const isUnlocked = unlocked.has(row.id);
     const rowItems = items.filter(k=>k.rowId===row.id);
     const denom = rowItems.length * directions.length;
@@ -1939,7 +1964,7 @@ function rowProgressHtml(scriptId){
       counts[masteryTier(c)]++;
     }));
     const pctOf = n => denom ? (100*n/denom) : 0;
-    const matureCount = counts.mature;
+    const matureChars = rowItems.filter(item=> characterTier(item, directions) === 'mature').length;
 
     const detailId = 'row-detail-' + scriptId + '-' + row.id;
     const chips = isUnlocked ? rowItems.map(item=>{
@@ -1954,18 +1979,25 @@ function rowProgressHtml(scriptId){
     return `<div class="row-block">
       <button class="row-line unlocked-row" ${isUnlocked?`data-row-detail="${detailId}" aria-expanded="false"`:`data-locked-row="${row.id}" data-script="${scriptId}" aria-haspopup="dialog"`}>
         <span class="rk ${row.optional?'label':''} ${isUnlocked?'':'locked'}">${row.optional ? row.label : row.items.map(i=>i[0]).join('')}</span>
-        <div class="bar">
+        ${(row === firstLocked && unlockHint) ? `<span class="unlock-hint">${unlockHint}</span>` : `<div class="bar">
           <div class="seg seg-mature" style="width:${isUnlocked?pctOf(counts.mature):0}%"></div>
           <div class="seg seg-young" style="width:${isUnlocked?pctOf(counts.young):0}%"></div>
           <div class="seg seg-learning" style="width:${isUnlocked?pctOf(counts.learning):0}%"></div>
-        </div>
-        <span class="pct">${isUnlocked? matureCount+'/'+denom : '🔒'}</span>
+        </div>`}
+        <span class="pct">${isUnlocked? matureChars+'/'+rowItems.length : '🔒'}</span>
         ${isUnlocked ? '<span class="row-caret">⌄</span>' : ''}
       </button>
       ${isUnlocked ? `<div class="row-detail" id="${detailId}" hidden>${chips}${early ? `<button class="reset-one row-lock-btn" type="button" data-lock-row="${row.id}" data-script="${scriptId}">Lock</button>` : ''}</div>` : ''}
     </div>`;
-  }).join('');
+  });
+  const shown = [], rest = [];
+  activeRows.forEach((row,i)=> (unlocked.has(row.id) || row === firstLocked ? shown : rest).push(lines[i]));
+  if(!rest.length) return shown.join('');
+  return shown.join('') + `
+    <div class="more-rows" ${showAllRows ? '' : 'hidden'}>${rest.join('')}</div>
+    <button class="muted-btn rows-toggle" type="button" data-rows-toggle>${showAllRows ? 'Hide' : 'Show all rows'}</button>`;
 }
+let showAllRows = false;
 
 /* ---------- Locked row: Preview / Unlock ----------
    Preview: one practice round of the row built from throwaway card
@@ -2132,10 +2164,7 @@ function renderHome(){
 
   $main.innerHTML = `
     ${welcomeHtml}
-    <div class="summary-row">
-      <div class="stat-block"><div class="num">${due}</div><div class="lab">due</div></div>
-      <div class="stat-block"><div class="num">${learnedChars}/${homeChars.length}</div><div class="lab">learned</div></div>
-    </div>
+    <p class="home-stats"><strong>${due}</strong> due · <strong>${learnedChars}/${homeChars.length}</strong> learned</p>
     <button class="start-btn" id="startBtn" ${primaryDisabled?'disabled':''}>${primaryLabel}</button>
     ${waitBlockHtml}
     ${scriptMode==='mixed' ? `<p class="help">Review only. No new characters.</p>` : ''}
@@ -2168,6 +2197,7 @@ function renderHome(){
 
   const leechBtn = document.getElementById('leechBtn');
   if(leechBtn) leechBtn.onclick = ()=> startLeechDrill(scriptMode);
+  document.querySelectorAll('[data-rows-toggle]').forEach(b=> b.onclick = ()=>{ showAllRows = !showAllRows; renderHome(); });
 
   document.querySelectorAll('[data-row-detail]').forEach(rowBtn=>{
     rowBtn.onclick = ()=>{
