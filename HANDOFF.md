@@ -24,6 +24,7 @@ It's hosted on GitHub Pages from `main`, has no build step and no dependencies, 
 | `manifest.webmanifest`, `icon-*.png` | PWA install metadata |
 | `fonts/` | M PLUS 1p (OFL) for Japanese glyphs |
 | `stickers/` | Sticker art (`<id>.png`) and `README.md` listing every sticker id |
+| `art/` | Character design workflow: shared style sheet, per-character sheets, references and generation logs. Not loaded by the app |
 
 ## Versioning and updates
 
@@ -96,6 +97,7 @@ Search for these names. The sections are marked with `/* ---------- X ----------
 - **Creator mode:** 7 quick taps on the version line in the info sheet. It shows every sticker and replays the unlock animation.
   - It's stored in the `kanaTrainerCreator` localStorage key, so it's never part of progress or Export.
 - The mascot is an original anime-girl character. Her design and the art are still to come.
+- **Making art:** follow `art/README.md`. Every image comes from the character's sheet, master prompt and reference images, and gets checked and logged before it lands in `stickers/`.
 
 ## Testing
 
@@ -144,3 +146,4 @@ There's no test suite. Changes are checked by driving the page headlessly with p
 | 24 | 1.43 | Stickers in the ☰ menu; system back navigates in-app; header back arrow |
 | 25 | 1.44 | Per-script daily credits (1/2/3), pull costs 5, rolling 7-day tracker, pull-to-refresh off, reload restores the screen or session |
 | 26 | 1.45 | Home: stats and streak in one card, full-width 7-day dots |
+| 27 | — | Character design workflow in `art/` (docs only, no cache bump) |
