@@ -1,0 +1,132 @@
+# Kana Trainer: handoff notes
+
+Read this first if you're picking up work on this repo, whether you're a person or an AI.
+**Update this file in every PR** (at least the changelog and anything below that changed).
+
+## What it is
+
+A personal flashcard PWA for learning hiragana, katakana and a starter set of kanji with spaced repetition.
+It's hosted on GitHub Pages from `main`, has no build step and no dependencies, and works offline.
+
+## Working rules from the owner (M)
+
+- **UI text stays short.** Avoid wordy, AI-sounding text. Every new or changed user-visible string needs M's approval before it ships, so propose the exact text first.
+- **Merge after approval.** Once M approves a change in chat, open the PR, assign `monterto`, and merge it yourself. M doesn't review PRs manually.
+- **Propose before building** anything that changes behavior or layout. A short list with the strings flagged works well. Mockups help with layout changes.
+- One-handed, quick phone sessions are the main use case. Avoid extra taps.
+
+## Files
+
+| File | What |
+|---|---|
+| `index.html` | The whole app: CSS in `<style>`, all JS in one IIFE in `<script>` (~3.8k lines) |
+| `service-worker.js` | Cache-first offline cache. **Bump `CACHE_NAME` on every deploy** |
+| `manifest.webmanifest`, `icon-*.png` | PWA install metadata |
+| `fonts/` | M PLUS 1p (OFL) for Japanese glyphs |
+| `stickers/` | Sticker art (`<id>.png`) and `README.md` listing every sticker id |
+
+## Versioning and updates
+
+- `CACHE_NAME = 'kana-trainer-vX.YY'` in `service-worker.js`. Bump the minor number in every PR that changes app files. The current version is **v1.40**.
+- The info sheet (ⓘ) shows the running version. The worker returns its `CACHE_NAME` in response to a `{type:'version'}` message.
+- The install step uses `cache: 'reload'`, so GitHub Pages' 10-minute HTTP cache can't store stale files.
+- `applyPendingUpdate()` reloads to a new version only outside a study session, so an update never kills a session in progress.
+
+## Code map (index.html)
+
+Search for these names. The sections are marked with `/* ---------- X ---------- */` comments.
+
+- **Data:** `SCRIPT_DEFS` defines the scripts and their rows (`rows[].items = [kana, romaji, meaning?]`, `optional` for youon and travel kanji rows). `ALL_KANA_LIST` and `kanaListForScript()` read from it.
+- **State:** `freshState()`, `migrateState(raw)` (shared by load and Import), `persistState()`, and localStorage key `kanaTrainerState`.
+  - `settings` comes from `DEFAULT_SETTINGS`. Several settings are per script (`newPerDay`, `reviewCap`, `kanaInputMode`).
+  - `cards["kana|direction"]` holds `{ kana, romaji, script, rowId, rowIndex, direction, phase, interval, ease, reps, lapses, dueDate, learnProgress, reviewsCount, correctCount, ... }`.
+  - `rowOverrides[script][rowId]` is `'unlock'` or `'lock'` (early unlock or relock).
+  - Also in state: `newIntroducedToday`, `lastActiveDate`, `totals`, `seenWelcome`, `studyDays`, and `stickers`.
+  - **Any new state field needs a default in `freshState()` and a guard in `migrateState()`.**
+- **Directions:**
+  - `recognition`: the prompt is the romaji, and you answer by drawing (self-graded) or picking from a tap grid (`kanaInputMode`).
+  - `production`: the prompt is the kana or kanji, and you type the reading (or the meaning, for kanji).
+  - `directionMode` can limit cards to one direction.
+- **SRS** (`graded()`):
+  - Phases are `new`, `learning`, `review` and `relearning`.
+  - A card graduates after `LEARN_STEPS_REQUIRED = 2` correct answers.
+  - Cards count as mature at `MATURE_INTERVAL_DAYS = 21`.
+  - Leeches (`isLeech`) are cards with 3 or more lapses that haven't recovered with 3 clean reps yet. They feed the "Trouble spots" drill.
+- **Row unlocking:**
+  - `naturallyUnlockedRowIds()`: the next row opens when every card in every earlier row has reached `review`.
+  - `unlockedRowIndexes()` applies the overrides on top of that.
+  - Tapping a locked row opens `openRowSheet()`, which offers Preview (`startRowPreview`, a throwaway session that saves nothing, `session.preview`) or Unlock early.
+- **Sessions:**
+  - The session builders are `buildSession()` (due cards plus new cards, capped by `reviewCap`), `buildFreeStudySession()` and `buildLeechSession()`.
+  - `applySessionLimits()` adds retry limits, first-try tracking and the start-of-session snapshots used for rewards.
+  - `renderCard()` draws each card. `renderSessionEnd()` draws the end screen.
+- **Typed answers:**
+  - `checkTypedAnswer()` uses `normalizeRomaji`, `altSpellings` and `acceptedMeanings`. Kana answers are strict. Kanji answers accept macrons, short vowels and meanings.
+  - The Answer key's `acceptedForms()` runs candidates through the same check, so it never lists a spelling the check would reject.
+  - After an answer, typed cards advance on their own (1.2 s if right, 3.5 s if wrong) with a countdown bar. "Count as right" regrades the card. The input keeps focus so the phone keyboard stays up.
+  - On touch devices, `body.typing` plus `scrollCardToTop()` scroll the card above the keyboard without restyling it.
+- **Screens and routes** (`setRoute(r)` / `render()`): `home`, `study`, `end`, `stats`, `reference` (the Answer key), `settings`, `stickers`.
+- **Home:**
+  - The stats line, then the streak card (`streakDays()`, `weekDotsHtml()`), Start, and Free study.
+  - Row progress (`rowProgressHtml`) shows the started rows plus the next locked row with "N more to unlock". The rest sit behind "Show all rows".
+- **End screen:** "Perfect" or a green score at 90% or above, milestone pills (`milestonesBetween`), the streak, "Unlocked", "Learned", "New sticker" and "+1 credit".
+
+## Stickers (framework, art pending)
+
+- **Achievement stickers:** `ACHIEVEMENT_STICKERS`, 20 stickers in the General, Hiragana, Katakana and Kanji sets.
+  - Each has `{ id, set, name, rarity, hint, flavor, test(ctx) }`.
+  - `awardAchievements()` checks them at the end of each real session (not previews).
+- **Collection (gacha):** `GACHA_STICKERS`, 30 stickers (`gacha-01`…`gacha-30`): 16 Common, 8 Uncommon, 4 Rare, 2 SSR.
+  - `grantDailyCredit()` gives 1 credit on a day's first graded answer, or 2 on every 7th streak day.
+  - `pullSticker()` costs 1 credit and picks a tier by weights 60/25/12/3 among tiers with stickers left. It never gives a duplicate.
+- **Saved state:** `state.stickers = { earned: {id: timestamp}, credits, sessions }`.
+- **Gallery:** Settings → Stickers (`renderStickers`).
+  - Locked stickers show the art as a silhouette with a lock, or a "?" tile when there's no art yet.
+  - Tapping a sticker opens `openStickerSheet()`: name, rarity, "How to unlock", and flavor (shown only when filled in).
+- **Adding art:** drop `stickers/<id>.png` (a transparent cutout, ~512²) and fill in `name` and `flavor` in the arrays. No other code change is needed.
+- **Creator mode:** 7 quick taps on the version line in the info sheet. It shows every sticker and replays the unlock animation.
+  - It's stored in the `kanaTrainerCreator` localStorage key, so it's never part of progress or Export.
+- The mascot is an original anime-girl character. Her design and the art are still to come.
+
+## Testing
+
+There's no test suite. Changes are checked by driving the page headlessly with puppeteer-core plus Chrome:
+- Load `file:///…/index.html`, seed `localStorage.kanaTrainerState`, reload, and click through.
+- Use a 375×667 mobile viewport for phone layouts. A fake 300 px "keyboard" overlay helps check typing screens.
+- The service worker needs http, so use `python3 -m http.server`.
+- Check for page errors after every flow.
+
+## Open items and deferred ideas
+
+- **"Still being learned" quirk:** a short session where every answer is right can still end with cards not yet graduated, because new cards need two correct answers. M said to leave it for a later pass.
+- **Audio:** removed in PR 5. Device TTS said "unknown" without a Japanese voice. Kokoro and Open JTalk ran single kana together. Whole-word kanji readings sounded fine. Single kana would need recorded clips.
+- **Sticker art and flavor text:** these will be written from the art once it exists. The gacha sticker names are blank until then and show as `#N`.
+- **Home ideas not picked yet:** a "Needs work" strip, a "Coming up" 7-day review forecast, and per-script progress.
+- **Real-device checks:** the keyboard behavior (auto-advance keeping the keyboard up, scroll above the keyboard) was only tested in a phone-sized browser. It needs confirming on iOS.
+- The multiple-choice (tap grid) cards still wait for Continue. Typed cards auto-advance. M may want the same for tap cards.
+
+## Changelog
+
+| PR | Version | Change |
+|---|---|---|
+| 1 | | Fix scheduling bugs, keep sessions short |
+| 2 | | Precache fresh files so updates can't stick |
+| 3 | | Study-loop audit fixes: no reload mid-session, End button, lenient kanji typing + override, progress counter, shortcuts, welcome card |
+| 4 | | Draw mode: side-by-side reveal, thumb-zone Wrong/Right, trimmed UI text |
+| 5 | | Remove draw-mode audio |
+| 6 | | Info sheet (ⓘ), Settings split into Basic / Progress / Advanced with defaults |
+| 7 | | Locked rows: Preview or Unlock early, relock; extra-rows info |
+| 8 | | Answer key lists every accepted spelling |
+| 9 | 1.29 | Answer key: kana chart, search, progress edges, Practice row |
+| 10 | 1.30 | Typing cards fit above the keyboard (compact; replaced by 15) |
+| 11 | 1.31 | Version number in the info sheet |
+| 12 | 1.32 | "Answer by" → "Answer format": Drawing / Multiple choice |
+| 13 | 1.33 | "Tap grid" setting → "Multiple choice" |
+| 14 | 1.34 | Stats: one row per character, script groups, Needs work, sort |
+| 15 | 1.35 | Typing cards keep the normal layout; page scrolls above the keyboard |
+| 16 | 1.36 | Home: collapse locked rows, unlock hint, per-character counts, compact header and stats |
+| 17 | 1.37 | Typed answers auto-advance with a prominent grade |
+| 18 | 1.38 | Home: day streak and week dots |
+| 19 | 1.39 | End screen: Perfect, milestones, streak, Unlocked, Learned |
+| 20 | 1.40 | Sticker framework: achievements, gacha, gallery, creator mode |
+| 21 | — | This handoff file (docs only, no cache bump) |
