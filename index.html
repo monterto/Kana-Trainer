@@ -2660,16 +2660,16 @@ function renderSettings(){
   const onOff = [['off','Off'],['on','On']];
   $main.innerHTML = `
     <h3 class="settings-section" style="margin-top:0;">Basic</h3>
-    <div class="field">
-      <label>Theme</label>
-      ${choiceRow('data-th', [['dark','Dark'],['light','Light']], s.theme==='light'?'light':'dark')}
-    </div>
     <div class="field" id="answerByField">
       <label>Answer by</label>
       ${ENABLED_SCRIPTS.map(id=>`
         <div class="setting-line"><span>${SCRIPT_DEFS[id].label}</span>
           ${choiceRow('data-ki', [['draw','Draw'],['select','Tap']], s.kanaInputMode[id], `data-ki-script="${id}"`)}
         </div>`).join('')}
+    </div>
+    <div class="field">
+      <label>Theme</label>
+      ${choiceRow('data-th', [['dark','Dark'],['light','Light']], s.theme==='light'?'light':'dark')}
     </div>
     <div class="field">
       <label>Extra rows</label>
