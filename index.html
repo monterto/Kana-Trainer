@@ -336,6 +336,38 @@
   }
   .session-bar .track{ flex:1; height:4px; background:var(--paper-line); margin:0 12px; position:relative;}
   .session-bar .track .fill{ position:absolute; left:0;top:0;bottom:0; background:var(--indigo);}
+  .end-session-btn{
+    margin-left:12px; padding:5px 12px; font-size:12.5px;
+    background:transparent; color:var(--ink-soft);
+    border:1px solid var(--paper-line); cursor:pointer;
+    border-radius:var(--radius-sm);
+  }
+  .end-session-btn:hover{ color:var(--ink); border-color:var(--indigo); }
+  .typo-btn{
+    margin-top:10px; padding:8px 16px; font-size:13px;
+    background:transparent; color:var(--ink-soft);
+    border:1px solid var(--paper-line); cursor:pointer;
+    border-radius:var(--radius-sm);
+  }
+  .typo-btn:hover{ color:var(--ink); border-color:var(--indigo); }
+  .kbd-hint{ font-size:11.5px; color:var(--ink-soft); margin-top:10px; }
+  @media (hover:none){ .kbd-hint{ display:none; } }
+  .welcome{
+    background:var(--card); border:1px solid var(--indigo);
+    border-radius:var(--radius); padding:16px 18px; margin-bottom:22px;
+  }
+  .welcome h2{ font-size:17px; margin:0 0 8px; }
+  .welcome ul{ margin:0 0 12px; padding-left:18px; color:var(--ink-soft); font-size:13.5px; line-height:1.6; }
+  .welcome .choice-row{ margin-top:4px; }
+  details.settings-group{ border-top:1px solid var(--paper-line); margin-top:20px; padding-top:4px; }
+  details.settings-group > summary{
+    cursor:pointer; list-style:none;
+    font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em;
+    color:var(--indigo); padding:16px 0 14px;
+  }
+  details.settings-group > summary::-webkit-details-marker{ display:none; }
+  details.settings-group > summary::after{ content:" ⌄"; color:var(--ink-soft); }
+  details.settings-group[open] > summary::after{ content:" ⌃"; }
 
   .card{
     background:var(--card);
@@ -570,6 +602,7 @@
   <div class="menu-panel" id="menuPanel" hidden>
     <button data-route="home">Study</button>
     <button data-route="reference">Answer key</button>
+    <button data-route="stats">Stats</button>
     <button data-route="settings">Settings</button>
   </div>
 </header>
@@ -755,6 +788,44 @@ function acceptedMeanings(meaning){
   return meaning.split('/').map(s=>s.trim().toLowerCase()).filter(Boolean);
 }
 
+/* ---------- Typed-answer matching ----------
+   Exact matching marked reasonable answers wrong: "kyū" or "kyu" for 九
+   (stored as "kyuu"), "to go" for 行, "ten  thousand" with a stray space.
+   These helpers normalize both sides before comparing. */
+const MACRONS = { 'ā':'aa','â':'aa','ī':'ii','î':'ii','ū':'uu','û':'uu','ē':'ee','ê':'ee','ō':'ou','ô':'ou' };
+function normalizeRomaji(s){
+  return String(s||'').toLowerCase().normalize('NFC')
+    .replace(/[āâīîūûēêōô]/g, ch => MACRONS[ch])
+    .replace(/[\s'’\-]/g, '');
+}
+/* Ignores vowel length: "kyuu", "kyu" and "kyū" all become "kyu", and
+   "ou"/"oo" both become "o". Used for kanji readings only. Kana answers
+   are single sounds, where a doubled vowel would just be a wrong answer. */
+function lengthless(s){
+  return s.replace(/ou/g, 'o').replace(/([aeiou])\1+/g, '$1');
+}
+function normalizeMeaning(s){
+  return String(s||'').toLowerCase().trim()
+    .replace(/^(to|a|an|the)\s+/, '')
+    .replace(/[\s\-]/g, '');
+}
+/* Returns { correct, exact }. exact is false when the answer was only
+   accepted thanks to the vowel-length leniency, so the feedback can show
+   the stored spelling. */
+function checkTypedAnswer(card, raw){
+  const val = normalizeRomaji(raw);
+  const readings = altSpellings(card.romaji, card.kana).map(normalizeRomaji);
+  if(readings.includes(val)) return { correct:true, exact:true };
+  const meaningVal = normalizeMeaning(raw);
+  if(meaningVal && acceptedMeanings(card.meaning).map(normalizeMeaning).includes(meaningVal)){
+    return { correct:true, exact:true };
+  }
+  if(card.script === 'kanji' && readings.map(lengthless).includes(lengthless(val))){
+    return { correct:true, exact:false };
+  }
+  return { correct:false, exact:false };
+}
+
 /* ============================= SETTINGS ============================= */
 const DEFAULT_SETTINGS = {
   newPerDay: { hiragana:5, katakana:5, kanji:3 },      // per script — kanji defaults slower given the heavier cognitive load
@@ -773,6 +844,10 @@ const DEFAULT_SETTINGS = {
 function applyTheme(){
   const t = state.settings.theme;
   document.documentElement.dataset.theme = (t === 'light') ? 'light' : '';
+  /* Keep the browser / status bar colour in step with the theme; it was
+     always the dark colour, even in light mode. */
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if(meta) meta.setAttribute('content', t === 'light' ? '#EFE9DA' : '#14181C');
 }
 
 /* ============================= STATE ============================= */
@@ -805,6 +880,7 @@ function freshState(){
     lastActiveDate: todayStr(),
     totals: { reviews:0, correct:0 },
     rowOverrides: { hiragana:{}, katakana:{}, kanji:{} },  // per script: rowId -> 'unlock' | 'lock'
+    seenWelcome: false,      // first-run guide on the Study tab dismissed
     createdAt: Date.now()
   };
 }
@@ -905,6 +981,9 @@ function migrateState(raw){
   if(!raw.totals) raw.totals = { reviews:0, correct:0 };
   if(!raw.lastActiveDate) raw.lastActiveDate = todayStr();
   if(!raw.createdAt) raw.createdAt = Date.now();
+  /* Saves from before the first-run guide existed: anyone who has already
+     studied doesn't need it. */
+  if(typeof raw.seenWelcome !== 'boolean') raw.seenWelcome = raw.totals.reviews > 0;
 
   return raw;
 }
@@ -1144,7 +1223,32 @@ function applySessionLimits(s){
   s.attempts = {};          // cardKey -> times shown this session
   s.retriesLeft = Math.max(MIN_SESSION_RETRIES, Math.ceil(s.queue.length * SESSION_RETRY_RATIO));
   s.carriedOver = new Set(); // cardKeys deferred to the next session
+  /* Progress is counted in distinct cards, not in screens shown. Missed
+     cards get re-inserted into the queue, so counting screens made the
+     total grow mid-session ("4 / 10" turning into "5 / 13") and made the
+     end score a mix of first tries and retries. */
+  s.uniqueTotal = new Set(s.queue.map(c => c.kana + '|' + c.direction)).size;
+  s.finishedKeys = new Set(); // cardKeys done for this sitting (graduated, or capped)
+  s.firstResult = {};          // cardKey -> true/false, the first answer this session
+  s.answers = 0;               // every answer given, retries included
   return s;
+}
+
+function sessionBarHtml(){
+  const done = session.finishedKeys.size;
+  const pct = session.uniqueTotal ? Math.round(100*done/session.uniqueTotal) : 0;
+  return `
+    <div class="session-bar">
+      <span>${done} / ${session.uniqueTotal} done</span>
+      <div class="track"><div class="fill" style="width:${pct}%"></div></div>
+      <span>${session.correctCount} correct</span>
+      <button class="end-session-btn" id="endSessionBtn" type="button">End</button>
+    </div>`;
+}
+
+function wireEndSessionButton(){
+  const b = document.getElementById('endSessionBtn');
+  if(b) b.onclick = ()=> setRoute('end');
 }
 
 /* ============================= SESSION ============================= */
@@ -1155,7 +1259,7 @@ function scriptsForMode(scriptMode){
 }
 
 /* Mixed mode deliberately never introduces new characters — only reviews
-   what's already unlocked across both scripts. New-character introduction
+   what's already unlocked across every script. New-character introduction
    always happens inside a specific script's own mode, so there's never an
    ambiguous "which script's new-card budget wins today" question. */
 function buildSession(unlimited, scriptMode){
@@ -1297,6 +1401,7 @@ function buildSession(unlimited, scriptMode){
 
 function startSession(unlimited, scriptMode){
   session = applySessionLimits(buildSession(unlimited, scriptMode));
+  session.scriptMode = scriptMode;
   Object.entries(session.naturalSliceByScript).forEach(([scriptId, list])=>{
     state.newIntroducedToday[scriptId] += list.length;
   });
@@ -1410,11 +1515,13 @@ function buildLeechSession(scriptMode){
 
 function startLeechDrill(scriptMode){
   session = applySessionLimits(buildLeechSession(scriptMode));
+  session.scriptMode = scriptMode;
   setRoute('study');
 }
 
 function startFreeStudy(scriptMode, rowId){
   session = applySessionLimits(buildFreeStudySession(scriptMode, rowId));
+  session.scriptMode = scriptMode;
   setRoute('study');
 }
 
@@ -1536,14 +1643,35 @@ function formatDuration(ms){
 const $main = document.getElementById('main');
 let route = 'home';
 
+/* Set when a new app version has taken over (see the service worker code
+   at the bottom). The reload is held back until the person leaves the
+   study screen, so an update can never wipe out a session in progress. */
+let updateReady = false;
+let swRefreshing = false;
+function applyPendingUpdate(){
+  if(!updateReady || swRefreshing || route === 'study') return;
+  swRefreshing = true;
+  window.location.reload();
+}
+
+/* One document-level key handler; each screen that wants shortcuts sets
+   keyHandler while it is showing. setRoute() clears it, so a handler
+   from an old screen can never fire on a new one. */
+let keyHandler = null;
+document.addEventListener('keydown', (e)=>{
+  if(keyHandler && !e.ctrlKey && !e.metaKey && !e.altKey) keyHandler(e);
+});
+
 function setRoute(r){
   route = r;
+  keyHandler = null;
   document.querySelectorAll('.menu-panel button[data-route]').forEach(b=>{
-    const isActive = b.dataset.route === r || (b.dataset.route==='home' && r==='study') || (b.dataset.route==='settings' && r==='stats');
+    const isActive = b.dataset.route === r || (b.dataset.route==='home' && (r==='study' || r==='end'));
     b.classList.toggle('active', isActive);
   });
   closeMenu();
   render();
+  applyPendingUpdate();
 }
 
 const menuBtn = document.getElementById('menuBtn');
@@ -1584,7 +1712,11 @@ document.querySelectorAll('#modePanel [data-script]').forEach(b=>{
     persistState();
     updateModePill();
     closeModePanel();
-    if(route === 'home') renderHome();
+    /* Refresh whatever screen is showing so it matches the new script.
+       This used to refresh Home only, so the Answer key, Settings and the
+       end-of-session "Keep studying" count stayed on the old script. A
+       session in progress keeps going in its own script. */
+    if(route !== 'study') render();
   };
 });
 
@@ -1651,8 +1783,16 @@ function renderHome(){
   const scriptMode = state.settings.studyScript;
   const due = dueCount(scriptMode);
 
-  const graduated = Object.values(state.cards).filter(c=>c.phase==='review' && (scriptMode==='mixed' || c.script===scriptMode)).length;
-  const total = Object.values(state.cards).filter(c=> scriptMode==='mixed' || c.script===scriptMode).length;
+  /* "Characters learned" out of every character in the script(s), so the
+     total stays fixed instead of jumping each time a row unlocks (it used
+     to count only cards created so far). A character counts as learned
+     once every active direction has graduated to review. */
+  const homeDirections = directionsForMode();
+  const homeChars = scriptsForMode(scriptMode).flatMap(s=> kanaListForScript(s).filter(isRowEnabled));
+  const learnedChars = homeChars.filter(item=>{
+    const tier = characterTier(item, homeDirections);
+    return tier === 'young' || tier === 'mature';
+  }).length;
 
   let rowProgressSection;
   let freeStudyOptions;
@@ -1664,7 +1804,7 @@ function renderHome(){
         <h3>${SCRIPT_DEFS[scriptId].label} rows</h3>
         ${rowProgressHtml(scriptId)}
       </div>`).join('');
-    freeStudyOptions = [{id:'all', label:'All studied characters (both scripts)'}];
+    freeStudyOptions = [{id:'all', label:'All studied characters (every script)'}];
   } else {
     rowProgressSection = `<div class="row-progress"><h3>Row progress</h3>${rowProgressHtml(scriptMode)}</div>`;
     const def = SCRIPT_DEFS[scriptMode];
@@ -1720,14 +1860,35 @@ function renderHome(){
     }
   }
 
+  /* First-run guide: what a session is, and the one choice that matters
+     most on day one (drawing is self-graded and surprises people). */
+  const kanaMethod = state.settings.kanaInputMode.hiragana;
+  const welcomeHtml = state.seenWelcome ? '' : `
+    <div class="welcome">
+      <h2>Welcome to Kana Trainer</h2>
+      <ul>
+        <li>Each session mixes a few new characters with reviews of ones you've already seen. Short sessions a few times a day work best.</li>
+        <li>New characters are shown to you once, then tested straight away.</li>
+        <li>Cards go both ways: see the romaji and produce the character, or see the character and type its reading.</li>
+        <li>Missed cards come back a few cards later. You can end a session at any time.</li>
+      </ul>
+      <p class="help" style="margin:0 0 6px;">How do you want to answer romaji → kana cards? (You can change this in Settings.)</p>
+      <div class="choice-row">
+        <button data-welcome-method="draw" class="${kanaMethod==='draw'?'active':''}">Draw it, then grade myself</button>
+        <button data-welcome-method="select" class="${kanaMethod==='select'?'active':''}">Tap it in a grid</button>
+      </div>
+      <button class="muted-btn" id="welcomeDoneBtn" style="margin-top:12px;">Got it</button>
+    </div>`;
+
   $main.innerHTML = `
+    ${welcomeHtml}
     <div class="summary-row">
-      <div class="stat-block"><div class="num">${due}</div><div class="lab">cards due now</div></div>
-      <div class="stat-block"><div class="num">${graduated}/${total||0}</div><div class="lab">graduated to review</div></div>
+      <div class="stat-block"><div class="num">${due}</div><div class="lab">cards due now${homeDirections.length>1?' (each direction counts)':''}</div></div>
+      <div class="stat-block"><div class="num">${learnedChars}/${homeChars.length}</div><div class="lab">characters learned</div></div>
     </div>
     <button class="start-btn" id="startBtn" ${primaryDisabled?'disabled':''}>${primaryLabel}</button>
     ${waitBlockHtml}
-    ${scriptMode==='mixed' ? `<p class="help">Mixed mode reviews whatever's already unlocked in both scripts — it never introduces new characters. Switch to Hiragana or Katakana mode to learn new ones.</p>` : ''}
+    ${scriptMode==='mixed' ? `<p class="help">Mixed mode reviews whatever's already unlocked in Hiragana, Katakana and Kanji — it never introduces new characters. Switch to one of those modes to learn new ones.</p>` : ''}
     ${leeches > 0 ? `<button class="muted-btn leech-btn" id="leechBtn">⚠ Trouble spots (${leeches})</button>` : ''}
     ${introducedCount > 0 ? `
     <div class="free-study-wrap">
@@ -1740,7 +1901,20 @@ function renderHome(){
   `;
 
   const btn = document.getElementById('startBtn');
-  if(btn && primaryAction) btn.onclick = primaryAction;
+  if(btn && primaryAction) btn.onclick = ()=>{
+    // Starting a session counts as having read the guide.
+    if(!state.seenWelcome){ state.seenWelcome = true; persistState(); }
+    primaryAction();
+  };
+
+  document.querySelectorAll('[data-welcome-method]').forEach(b=> b.onclick = ()=>{
+    state.settings.kanaInputMode.hiragana = b.dataset.welcomeMethod;
+    state.settings.kanaInputMode.katakana = b.dataset.welcomeMethod;
+    persistState();
+    renderHome();
+  });
+  const welcomeDone = document.getElementById('welcomeDoneBtn');
+  if(welcomeDone) welcomeDone.onclick = ()=>{ state.seenWelcome = true; persistState(); renderHome(); };
 
   const leechBtn = document.getElementById('leechBtn');
   if(leechBtn) leechBtn.onclick = ()=> startLeechDrill(scriptMode);
@@ -1817,14 +1991,9 @@ function needsIntro(card){
 let introAcknowledgedKey = null;
 
 function renderIntroScreen(card, cardKeyStr){
-  const pct = Math.round(100*session.pos/session.total);
   const isReintro = card.reviewsCount > 0;
   $main.innerHTML = `
-    <div class="session-bar">
-      <span>${session.pos+1} / ${session.total}</span>
-      <div class="track"><div class="fill" style="width:${pct}%"></div></div>
-      <span>${session.correctCount} correct</span>
-    </div>
+    ${sessionBarHtml()}
     <div class="card"><div class="card-inner">
       <div class="prompt-label">${isReintro ? 'Reintroducing' : 'New character'}</div>
       <div class="prompt-kana jp">${card.kana}</div>
@@ -1833,10 +2002,13 @@ function renderIntroScreen(card, cardKeyStr){
       <button class="start-btn" id="introContinueBtn" style="max-width:220px;margin-top:20px;">Continue</button>
     </div></div>
   `;
-  document.getElementById('introContinueBtn').onclick = ()=>{
+  wireEndSessionButton();
+  const contBtn = document.getElementById('introContinueBtn');
+  contBtn.onclick = ()=>{
     introAcknowledgedKey = cardKeyStr;
     renderCard();
   };
+  contBtn.focus({ preventScroll:true });
 }
 
 function renderCard(){
@@ -1851,8 +2023,7 @@ function renderCard(){
     renderIntroScreen(card, cardKeyStr);
     return;
   }
-
-  const pct = Math.round(100*session.pos/session.total);
+  keyHandler = null;
 
   let body = '';
   const drawMode = (card.direction === 'recognition' && state.settings.kanaInputMode[card.script] === 'draw');
@@ -1893,6 +2064,7 @@ function renderCard(){
           <button id="revealBtn" type="button">Reveal answer</button>
         </div>
         <div id="revealZone"></div>
+        <div class="kbd-hint">Keys: Space reveals · 1 = wrong · 2 = right · Enter continues</div>
       </div>
       <div class="feedback" id="feedback"></div>
     `;
@@ -1908,44 +2080,64 @@ function renderCard(){
         <div class="grid" id="grid">
           ${options.map(o=>`<button data-kana="${o.kana}" data-romaji="${o.romaji}">${o.kana}</button>`).join('')}
         </div>
+        <div class="kbd-hint">Keys: arrows move · Enter picks</div>
       </div>
       <div class="feedback" id="feedback"></div>
     `;
   }
 
   $main.innerHTML = `
-    <div class="session-bar">
-      <span>${session.pos+1} / ${session.total}</span>
-      <div class="track"><div class="fill" style="width:${pct}%"></div></div>
-      <span>${session.correctCount} correct</span>
-    </div>
+    ${sessionBarHtml()}
     <div class="card"><div class="card-inner">${body}</div></div>
   `;
+  wireEndSessionButton();
 
   const startTime = Date.now();
   let answered = false;
 
-  function finish(correct, homophoneChosen){
-    if(answered) return;
-    answered = true;
+  /* Everything one answer changes, so a typed answer marked wrong can be
+     undone and re-graded as correct ("I typed it right"). */
+  function takeSnapshot(){
+    return {
+      card: JSON.parse(JSON.stringify(card)),
+      totals: Object.assign({}, state.totals),
+      queue: session.queue.slice(),
+      pos: session.pos,
+      total: session.total,
+      correctCount: session.correctCount,
+      retriesLeft: session.retriesLeft,
+      attempts: Object.assign({}, session.attempts),
+      carriedOver: new Set(session.carriedOver),
+      finishedKeys: new Set(session.finishedKeys),
+      firstResult: Object.assign({}, session.firstResult),
+      answers: session.answers
+    };
+  }
+  function restoreSnapshot(snap){
+    Object.keys(card).forEach(k=>{ if(!(k in snap.card)) delete card[k]; });
+    Object.assign(card, snap.card);
+    state.totals = Object.assign({}, snap.totals);
+    session.queue = snap.queue.slice();
+    session.pos = snap.pos;
+    session.total = snap.total;
+    session.correctCount = snap.correctCount;
+    session.retriesLeft = snap.retriesLeft;
+    session.attempts = Object.assign({}, snap.attempts);
+    session.carriedOver = new Set(snap.carriedOver);
+    session.finishedKeys = new Set(snap.finishedKeys);
+    session.firstResult = Object.assign({}, snap.firstResult);
+    session.answers = snap.answers;
+  }
+
+  function applyAnswer(correct){
     const latency = Date.now() - startTime;
     const result = graded(card, correct, latency);
-    persistState();
     session.pos++;
+    session.answers++;
     if(correct) session.correctCount++;
-
-    const fb = document.getElementById('feedback');
-    if(fb){
-      fb.className = 'feedback ' + (correct?'good':'bad');
-      if(homophoneChosen){
-        fb.textContent = 'Correct — ' + homophoneChosen + ' is also read "' + card.romaji + '"';
-      } else {
-        fb.textContent = correct
-          ? (card.phase==='review' ? 'Correct — next review in ' + card.interval + ' day' + (card.interval===1?'':'s') : 'Correct')
-          : 'Not quite — ' + card.kana + ' is "' + card.romaji + '"' + (card.meaning ? ' (' + card.meaning + ')' : '');
-      }
-    }
+    if(!(cardKeyStr in session.firstResult)) session.firstResult[cardKeyStr] = correct;
     session.attempts[cardKeyStr] = (session.attempts[cardKeyStr] || 0) + 1;
+    let cappedOut = false;
     if(result.requeue){
       const canRetry = session.attempts[cardKeyStr] < MAX_ATTEMPTS_PER_CARD && session.retriesLeft > 0;
       if(canRetry){
@@ -1956,22 +2148,82 @@ function renderCard(){
       } else {
         // Cap reached — stop for this sitting; it leads off the next session.
         session.carriedOver.add(cardKeyStr);
-        if(fb && !correct) fb.textContent += ' — this one will come up first next session.';
+        session.finishedKeys.add(cardKeyStr);
+        cappedOut = true;
       }
     } else {
       session.carriedOver.delete(cardKeyStr);
+      session.finishedKeys.add(cardKeyStr);
     }
-    document.querySelectorAll('.grid button, #submitBtn, #romajiInput, #clearBtn, #revealBtn, #selfYes, #selfNo').forEach(el=> el.disabled = true);
-    if(drawMode){
-      setTimeout(renderCard, 500);
+    persistState();
+    return { cappedOut };
+  }
+
+  function refreshSessionBar(){
+    const bar = document.querySelector('.session-bar');
+    if(bar){ bar.outerHTML = sessionBarHtml(); wireEndSessionButton(); }
+  }
+
+  function showFeedback(correct, info, prevDueDate){
+    const fb = document.getElementById('feedback');
+    if(!fb) return;
+    fb.className = 'feedback ' + (correct?'good':'bad');
+    let text;
+    if(info.homophoneChosen){
+      text = 'Correct — ' + info.homophoneChosen + ' is also read "' + card.romaji + '"';
+    } else if(correct){
+      text = info.override ? 'Counted as correct' : 'Correct';
+      if(info.inexact) text += ' — usually spelled "' + card.romaji + '"';
+      /* Only mention the next review when this answer actually moved it.
+         Practice on a card that wasn't due yet leaves the schedule alone. */
+      else if(card.phase==='review' && card.dueDate !== prevDueDate){
+        text += ' — next review in ' + card.interval + ' day' + (card.interval===1?'':'s');
+      }
     } else {
-      const cont = document.createElement('button');
-      cont.className = 'next-btn';
-      cont.textContent = 'Continue';
-      cont.onclick = renderCard;
-      document.querySelector('.card-inner').appendChild(cont);
-      cont.focus();
+      text = 'Not quite — ' + card.kana + ' is "' + card.romaji + '"' + (card.meaning ? ' (' + card.meaning + ')' : '');
+      if(info.typed) text += '. You typed "' + info.typed + '"';
     }
+    if(info.cappedOut && !correct) text += ' — this one will come up first next session.';
+    fb.textContent = text;
+  }
+
+  function finish(correct, info){
+    if(answered) return;
+    answered = true;
+    info = info || {};
+    const snapshot = takeSnapshot();
+    const r = applyAnswer(correct);
+    showFeedback(correct, Object.assign({}, info, { cappedOut:r.cappedOut }), snapshot.card.dueDate);
+    refreshSessionBar();
+    document.querySelectorAll('.grid button, #submitBtn, #romajiInput, #clearBtn, #revealBtn, #selfYes, #selfNo').forEach(el=> el.disabled = true);
+
+    /* Every answer mode waits for Continue now. Draw mode used to move on
+       by itself after half a second, before the feedback could be read. */
+    const actions = document.createElement('div');
+    const cont = document.createElement('button');
+    cont.className = 'next-btn';
+    cont.textContent = 'Continue';
+    cont.onclick = renderCard;
+
+    if(card.direction === 'production' && !correct){
+      const typo = document.createElement('button');
+      typo.className = 'typo-btn';
+      typo.type = 'button';
+      typo.textContent = 'I typed it right, count it';
+      typo.onclick = ()=>{
+        restoreSnapshot(snapshot);
+        const r2 = applyAnswer(true);
+        showFeedback(true, { override:true, cappedOut:r2.cappedOut }, snapshot.card.dueDate);
+        refreshSessionBar();
+        typo.remove();
+        cont.focus();
+      };
+      actions.appendChild(typo);
+      actions.appendChild(document.createElement('br'));
+    }
+    actions.appendChild(cont);
+    document.querySelector('.card-inner').appendChild(actions);
+    cont.focus();
   }
 
   if(card.direction === 'production'){
@@ -1982,17 +2234,23 @@ function renderCard(){
       setTimeout(()=> input.scrollIntoView({ block:'center', behavior:'smooth' }), 250);
     });
     function submit(){
-      const val = input.value.trim().toLowerCase();
-      if(!val) return;
-      const accepted = altSpellings(card.romaji, card.kana);
-      const meaningMatch = acceptedMeanings(card.meaning).includes(val);
-      finish(accepted.includes(val) || meaningMatch);
+      const raw = input.value.trim();
+      if(!raw) return;
+      const res = checkTypedAnswer(card, raw);
+      finish(res.correct, { inexact: res.correct && !res.exact, typed: raw });
     }
     submitBtn.onclick = submit;
-    input.addEventListener('keydown', e=>{ if(e.key==='Enter') submit(); });
+    input.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); submit(); } });
   } else if(drawMode){
     const canvas = document.getElementById('drawCanvas');
     const ctx = canvas.getContext('2d');
+    /* Back the canvas with real device pixels so strokes stay sharp on
+       high-resolution screens; all drawing below is in CSS pixels. */
+    const SIZE = 220;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(SIZE * dpr);
+    canvas.height = Math.round(SIZE * dpr);
+    ctx.scale(dpr, dpr);
     ctx.lineWidth = 6;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -2005,8 +2263,8 @@ function renderCard(){
       ctx.lineWidth = 1;
       ctx.setLineDash([4,5]);
       ctx.beginPath();
-      ctx.moveTo(canvas.width/2, 0); ctx.lineTo(canvas.width/2, canvas.height);
-      ctx.moveTo(0, canvas.height/2); ctx.lineTo(canvas.width, canvas.height/2);
+      ctx.moveTo(SIZE/2, 0); ctx.lineTo(SIZE/2, SIZE);
+      ctx.moveTo(0, SIZE/2); ctx.lineTo(SIZE, SIZE/2);
       ctx.stroke();
       ctx.restore();
     }
@@ -2016,10 +2274,10 @@ function renderCard(){
 
     function pos(e){
       const r = canvas.getBoundingClientRect();
-      const scaleX = canvas.width / r.width, scaleY = canvas.height / r.height;
+      const scale = SIZE / r.width;
       const cx = (e.touches ? e.touches[0].clientX : e.clientX) - r.left;
       const cy = (e.touches ? e.touches[0].clientY : e.clientY) - r.top;
-      return [cx*scaleX, cy*scaleY];
+      return [cx*scale, cy*scale];
     }
     function start(e){ e.preventDefault(); drawing = true; [lastX,lastY] = pos(e); }
     function move(e){
@@ -2034,10 +2292,11 @@ function renderCard(){
     ['mousemove','touchmove'].forEach(ev=> canvas.addEventListener(ev, move));
     ['mouseup','mouseleave','touchend'].forEach(ev=> canvas.addEventListener(ev, end));
 
-    document.getElementById('clearBtn').onclick = ()=>{ ctx.clearRect(0,0,canvas.width,canvas.height); drawGuides(); };
+    document.getElementById('clearBtn').onclick = ()=>{ ctx.clearRect(0,0,SIZE,SIZE); drawGuides(); };
 
-    document.getElementById('revealBtn').onclick = ()=>{
-      document.getElementById('revealBtn').disabled = true;
+    const revealBtn = document.getElementById('revealBtn');
+    revealBtn.onclick = ()=>{
+      revealBtn.disabled = true;
       document.getElementById('clearBtn').disabled = true;
       document.getElementById('revealZone').innerHTML = `
         <div class="reveal-compare">
@@ -2051,8 +2310,23 @@ function renderCard(){
       document.getElementById('selfYes').onclick = ()=> finish(true);
       document.getElementById('selfNo').onclick = ()=> finish(false);
     };
+
+    keyHandler = (e)=>{
+      if(answered) return;
+      const revealed = !!document.getElementById('selfYes');
+      if(!revealed && (e.key === ' ' || e.key === 'Enter')){
+        if(e.target && e.target.tagName === 'BUTTON') return; // let a focused button handle its own key
+        e.preventDefault();
+        revealBtn.click();
+      } else if(revealed && e.key === '1'){
+        e.preventDefault(); finish(false);
+      } else if(revealed && e.key === '2'){
+        e.preventDefault(); finish(true);
+      }
+    };
   } else {
-    document.querySelectorAll('#grid button').forEach(btn=>{
+    const gridButtons = Array.from(document.querySelectorAll('#grid button'));
+    gridButtons.forEach(btn=>{
       btn.onclick = ()=>{
         if(answered) return;
         const chosen = btn.dataset.kana;
@@ -2063,26 +2337,57 @@ function renderCard(){
           btn.classList.add('correct');
         } else {
           btn.classList.add('incorrect');
-          document.querySelectorAll('#grid button').forEach(b=>{
+          gridButtons.forEach(b=>{
             if(b.dataset.kana === card.kana) b.classList.add('reveal');
           });
         }
-        finish(correct, isHomophoneMatch && !isExactMatch ? chosen : null);
+        finish(correct, { homophoneChosen: isHomophoneMatch && !isExactMatch ? chosen : null });
       };
     });
+
+    /* Arrow keys move between tiles; Enter or Space picks the focused one
+       (native button behaviour). The first arrow press focuses tile one. */
+    keyHandler = (e)=>{
+      if(answered || !gridButtons.length) return;
+      const moves = { ArrowLeft:-1, ArrowRight:1, ArrowUp:'up', ArrowDown:'down' };
+      if(!(e.key in moves)) return;
+      e.preventDefault();
+      const i = gridButtons.indexOf(document.activeElement);
+      if(i < 0){ gridButtons[0].focus(); return; }
+      const top = gridButtons[0].offsetTop;
+      const cols = Math.max(1, gridButtons.filter(b=>b.offsetTop === top).length);
+      let next = i;
+      if(moves[e.key] === 'up') next = i - cols;
+      else if(moves[e.key] === 'down') next = i + cols;
+      else next = i + moves[e.key];
+      if(next >= 0 && next < gridButtons.length) gridButtons[next].focus();
+    };
   }
 }
 
 function renderSessionEnd(){
-  const pct = session.total ? Math.round(100*session.correctCount/session.total) : 0;
+  if(!session){ setRoute('home'); return; }
+  /* Scored on each card's FIRST answer this session, out of the distinct
+     cards actually answered. Retries of missed cards no longer inflate
+     the total, and ending early scores only what was answered. */
+  const answeredKeys = Object.keys(session.firstResult);
+  const firstTryRight = answeredKeys.filter(k=>session.firstResult[k]).length;
+  const pct = answeredKeys.length ? Math.round(100*firstTryRight/answeredKeys.length) : 0;
+  const endedEarly = session.pos < session.queue.length;
   const scriptMode = state.settings.studyScript;
   const moreDue = dueCount(scriptMode);
+  const summary = answeredKeys.length
+    ? `${firstTryRight} of ${answeredKeys.length} card${answeredKeys.length===1?'':'s'} right on the first try.`
+    : 'No cards answered this time.';
+  const retries = session.answers - answeredKeys.length;
   $main.innerHTML = `
     <div class="session-end">
-      <div class="num">${pct}%</div>
-      <p>${session.correctCount} of ${session.total} correct this session.</p>
+      <div class="num">${answeredKeys.length ? pct + '%' : '—'}</div>
+      <p>${summary}</p>
+      ${retries > 0 ? `<p class="help">Plus ${retries} retr${retries===1?'y':'ies'} of missed or still-learning cards.</p>` : ''}
+      ${endedEarly ? `<p class="help">Session ended early. Anything you didn't reach stays due.</p>` : ''}
       ${session.carriedOver && session.carriedOver.size ? `<p class="help">${session.carriedOver.size} card${session.carriedOver.size===1?'':'s'} still being learned will come up first next session.</p>` : ''}
-      ${moreDue > 0 ? `<button class="start-btn" id="continueBtn" style="max-width:260px;margin:20px auto 0;">Keep studying (${moreDue} more due)</button>` : ''}
+      ${moreDue > 0 ? `<button class="start-btn" id="continueBtn" style="max-width:260px;margin:20px auto 0;">Keep studying ${modeLabel(scriptMode)} (${moreDue} more due)</button>` : ''}
       <button class="start-btn" id="doneBtn" style="max-width:260px;margin:${moreDue>0?'12px':'20px'} auto 0;background:transparent;color:var(--ink);border:1px solid var(--paper-line);">Back to overview</button>
     </div>
   `;
@@ -2177,7 +2482,6 @@ function renderStats(){
   const totalAcc = state.totals.reviews ? Math.round(100*state.totals.correct/state.totals.reviews) : 0;
 
   $main.innerHTML = `
-    <button class="muted-btn" id="backToSettings" style="margin-bottom:16px;">← Settings</button>
     <div class="summary-row">
       <div class="stat-block"><div class="num">${state.totals.reviews}</div><div class="lab">total reviews</div></div>
       <div class="stat-block"><div class="num">${totalAcc}%</div><div class="lab">overall accuracy</div></div>
@@ -2187,7 +2491,6 @@ function renderStats(){
       <tbody>${trs || '<tr><td colspan="7" style="color:var(--ink-soft);padding-top:14px;">No cards studied yet — start a session from the Study tab.</td></tr>'}</tbody>
     </table>
   `;
-  document.getElementById('backToSettings').onclick = ()=> setRoute('settings');
 }
 
 /* ---------- Settings ---------- */
@@ -2212,7 +2515,8 @@ function scriptSettingsSectionHtml(scriptId){
       </div>`;
   const methodLabel = scriptId === 'kanji' ? 'Romaji → kanji answer method' : 'Romaji → kana answer method';
   return `
-    <h3 class="settings-section">${def.label}</h3>
+    <details class="settings-group" data-group="${scriptId}" ${openSettingsGroups.has(scriptId)?'open':''}>
+    <summary>${def.label}${scriptId===state.settings.studyScript?' (current)':''}</summary>
     <div class="field">
       <label>New characters introduced per day</label>
       <input type="number" class="script-setting" data-field="newPerDay" data-script="${scriptId}" min="1" max="20" value="${s.newPerDay[scriptId]}">
@@ -2233,7 +2537,23 @@ function scriptSettingsSectionHtml(scriptId){
       <label>Unlock rows manually</label>
       <div class="choice-row" id="unlockRow-${scriptId}"></div>
     </div>
+    </details>
   `;
+}
+
+/* Settings used to be one long page with all three scripts' sections
+   spelled out. Each script is now a collapsible group, the current
+   script listed first and open. Which groups are open is remembered
+   here, because every settings change re-renders the page. */
+let openSettingsGroups = null;
+let openSettingsFor = null;
+function settingsScriptOrder(){
+  const cur = state.settings.studyScript;
+  if(openSettingsFor !== cur){
+    openSettingsFor = cur;
+    openSettingsGroups = new Set(cur === 'mixed' ? ENABLED_SCRIPTS : [cur]);
+  }
+  return cur === 'mixed' ? ENABLED_SCRIPTS.slice() : [cur].concat(ENABLED_SCRIPTS.filter(s=>s!==cur));
 }
 
 function renderSettings(){
@@ -2241,10 +2561,6 @@ function renderSettings(){
   const s = state.settings;
   $main.innerHTML = `
     <h3 class="settings-section" style="margin-top:0;">General</h3>
-    <div class="field">
-      <label>Review stats</label>
-      <button class="muted-btn" id="statsBtn">View stats</button>
-    </div>
     ${deferredInstallPrompt ? `
     <div class="field">
       <label>Install</label>
@@ -2273,10 +2589,9 @@ function renderSettings(){
       </div>
     </div>
 
-    ${scriptSettingsSectionHtml('hiragana')}
-    ${scriptSettingsSectionHtml('katakana')}
-    ${scriptSettingsSectionHtml('kanji')}
+    ${settingsScriptOrder().map(scriptSettingsSectionHtml).join('')}
 
+    <h3 class="settings-section">Progress</h3>
     <div class="field">
       <button class="muted-btn" id="resetOverridesBtn">Reset all rows to automatic (all scripts)</button>
     </div>
@@ -2317,7 +2632,28 @@ function renderSettings(){
   }
   ENABLED_SCRIPTS.forEach(wireUnlockList);
 
-  document.getElementById('resetOverridesBtn').onclick = ()=>{
+  document.querySelectorAll('details.settings-group').forEach(d=>{
+    d.addEventListener('toggle', ()=>{
+      if(d.open) openSettingsGroups.add(d.dataset.group);
+      else openSettingsGroups.delete(d.dataset.group);
+    });
+  });
+
+  /* Wipes every manual lock/unlock at once, so it now needs a second tap,
+     like "Reset all progress". */
+  const resetOverridesBtn = document.getElementById('resetOverridesBtn');
+  let pendingOverridesReset = null;
+  resetOverridesBtn.onclick = ()=>{
+    if(!pendingOverridesReset){
+      resetOverridesBtn.textContent = 'Tap again to reset every row';
+      pendingOverridesReset = setTimeout(()=>{
+        pendingOverridesReset = null;
+        resetOverridesBtn.textContent = 'Reset all rows to automatic (all scripts)';
+      }, 4000);
+      return;
+    }
+    clearTimeout(pendingOverridesReset);
+    pendingOverridesReset = null;
     state.rowOverrides = { hiragana:{}, katakana:{}, kanji:{} };
     renderSettings();
   };
@@ -2353,7 +2689,6 @@ function renderSettings(){
     deferredInstallPrompt = null;
     renderSettings();
   };
-  document.getElementById('statsBtn').onclick = ()=> setRoute('stats');
 
   document.getElementById('exportBtn').onclick = exportProgress;
   document.getElementById('importBtn').onclick = ()=> document.getElementById('importFile').click();
@@ -2402,13 +2737,26 @@ document.getElementById('importFile').addEventListener('change', e=>{
     try{
       const parsed = JSON.parse(reader.result);
       if(parsed && parsed.cards && parsed.settings){
-        state = migrateState(parsed);
-        rolloverDay();
-        applyTheme();
-        updateModePill();
-        renderSettings();
-        const m = document.getElementById('ioMsg');
-        if(m) m.textContent = 'Progress imported.';
+        /* Importing replaces everything, so ask first instead of
+           overwriting the current progress the moment a file is picked. */
+        if(!msg) return;
+        const reviews = (parsed.totals && parsed.totals.reviews) || 0;
+        msg.innerHTML = `This replaces your current progress (${state.totals.reviews} reviews) with the file's (${reviews} reviews).
+          <span class="io-row" style="margin-top:8px;">
+            <button class="primary" id="confirmImportBtn" type="button">Replace my progress</button>
+            <button id="cancelImportBtn" type="button">Cancel</button>
+          </span>`;
+        document.getElementById('cancelImportBtn').onclick = ()=>{ msg.textContent = 'Import cancelled.'; };
+        document.getElementById('confirmImportBtn').onclick = ()=>{
+          state = migrateState(parsed);
+          rolloverDay();
+          persistState();
+          applyTheme();
+          updateModePill();
+          renderSettings();
+          const m = document.getElementById('ioMsg');
+          if(m) m.textContent = 'Progress imported.';
+        };
       } else if(msg){
         msg.textContent = 'That file does not look like a Kana Trainer progress export.';
       }
@@ -2456,11 +2804,13 @@ if('serviceWorker' in navigator && location.protocol !== 'file:'){
      first visit clients.claim() also fires controllerchange, which made
      the page reload itself once for no reason. */
   const hadController = !!navigator.serviceWorker.controller;
-  let swRefreshing = false;
   navigator.serviceWorker.addEventListener('controllerchange', ()=>{
-    if(swRefreshing || !hadController) return;
-    swRefreshing = true;
-    window.location.reload();
+    if(!hadController) return;
+    /* Never reload in the middle of a study session — that threw away the
+       session in progress. Flag it instead; applyPendingUpdate() reloads
+       as soon as the person is on any non-study screen. */
+    updateReady = true;
+    applyPendingUpdate();
   });
 }
 
