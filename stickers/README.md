@@ -21,17 +21,20 @@ Names, rarity, unlock hints and flavor text live in `index.html`
 | gen-reviews-100 | General | 100 reviews | Common |
 | gen-reviews-1000 | General | 1000 reviews | Rare |
 | hira-first-row | Hiragana | First row | Common |
-| hira-10 | Hiragana | 10 learned | Common |
-| hira-25 | Hiragana | 25 learned | Uncommon |
-| hira-all | Hiragana | All hiragana | Rare |
+| hira-10 | Hiragana | 10 learned | Uncommon |
+| hira-25 | Hiragana | 25 learned | Rare |
+| hira-all | Hiragana | All hiragana | SSR |
+| hira-youon | Hiragana | Youon | Rare |
 | kata-first-row | Katakana | First row | Common |
-| kata-10 | Katakana | 10 learned | Common |
-| kata-25 | Katakana | 25 learned | Uncommon |
-| kata-all | Katakana | All katakana | Rare |
-| kanji-first | Kanji | First kanji | Common |
-| kanji-10 | Kanji | 10 learned | Uncommon |
+| kata-10 | Katakana | 10 learned | Uncommon |
+| kata-25 | Katakana | 25 learned | Rare |
+| kata-all | Katakana | All katakana | SSR |
+| kata-youon | Katakana | Youon | Rare |
+| kanji-first | Kanji | First kanji | Uncommon |
+| kanji-10 | Kanji | 10 learned | Rare |
 | kanji-25 | Kanji | 25 learned | Rare |
-| kanji-all | Kanji | All kanji | SSR |
+| kanji-all | Kanji | All kanji | Legendary |
+| kanji-travel | Kanji | Travel kanji | SSR |
 
 ## Collection (gacha) stickers
 
