@@ -53,7 +53,7 @@ Defaults. A scene slot can override any of these on purpose; note the override i
 
 ## Master prompt
 
-Copied word for word every time. Only `{OUTFIT}` and `{SCENE}` change. Add the style suffix from `art/style.md` at the end.
+Copied word for word every time. Only `{OUTFIT}` and `{SCENE}` change. For stickers, add the prompt suffix from `art/style.md` at the end.
 
 ```
 (master prompt, with {OUTFIT} for the outfit and {SCENE} for pose, expression and props)

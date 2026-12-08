@@ -82,7 +82,7 @@ casual university-student look: loose cream knit cardigan (#F3EBDD) worn open ov
 Negative prompt (if the tool has one):
 
 ```
-school uniform, ribbon tie, neck scarf, glasses, earrings, ponytail, long hair, extra accessories, gradients, realistic shading, 3D, text, background, border
+school uniform, ribbon tie, neck scarf, glasses, earrings, ponytail, long hair, extra accessories, gradients, realistic shading, 3D, text, scenery, floor, shadow on the ground, border, white outline
 ```
 
 ## Turnaround prompt (makes ref/turnaround.png)
