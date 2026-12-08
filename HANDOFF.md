@@ -27,7 +27,7 @@ It's hosted on GitHub Pages from `main`, has no build step and no dependencies, 
 
 ## Versioning and updates
 
-- `CACHE_NAME = 'kana-trainer-vX.YY'` in `service-worker.js`. Bump the minor number in every PR that changes app files. The current version is **v1.41**.
+- `CACHE_NAME = 'kana-trainer-vX.YY'` in `service-worker.js`. Bump the minor number in every PR that changes app files. The current version is **v1.42**.
 - The info sheet (ⓘ) shows the running version. The worker returns its `CACHE_NAME` in response to a `{type:'version'}` message.
 - The install step uses `cache: 'reload'`, so GitHub Pages' 10-minute HTTP cache can't store stale files.
 - `applyPendingUpdate()` reloads to a new version only outside a study session, so an update never kills a session in progress.
@@ -76,6 +76,7 @@ Search for these names. The sections are marked with `/* ---------- X ----------
 - **Achievement stickers:** `ACHIEVEMENT_STICKERS`, 23 stickers in the General, Hiragana, Katakana and Kanji sets.
   - Rarity tiers: Common, Uncommon, Rare, SSR, Legendary. Hiragana and Katakana go C / U / R / SSR. Kanji goes U / R / R / Legendary, and Legendary is used only for All kanji.
   - The extra rows from Settings have their own stickers: Youon for Hiragana and Katakana (Rare) and Travel kanji (SSR). "All hiragana", "All katakana" and "All kanji" count base rows only.
+  - Rarity looks (CSS `.r-<rarity>`): Common gray, Uncommon green, Rare blue with a glow, SSR holographic foil that follows the pointer or phone tilt (`--tx`/`--ty` on `<html>`; iOS asks for tilt permission on the first sticker tap) with a sweeping sheen, and Legendary metallic gold with a shimmer and sparkles in the unlock moment. Locked stickers keep only the border colour. `prefers-reduced-motion` turns the animations off.
   - Each has `{ id, set, name, rarity, hint, flavor, test(ctx) }`.
   - `awardAchievements()` checks them at the end of each real session (not previews).
 - **Collection (gacha):** `GACHA_STICKERS`, 30 stickers (`gacha-01`…`gacha-30`): 16 Common, 8 Uncommon, 4 Rare, 2 SSR.
@@ -133,3 +134,4 @@ There's no test suite. Changes are checked by driving the page headlessly with p
 | 20 | 1.40 | Sticker framework: achievements, gacha, gallery, creator mode |
 | 21 | — | This handoff file (docs only, no cache bump) |
 | 22 | 1.41 | Sticker rarity: per-set C/U/R/SSR ladder, kanji U/R/R/Legendary; stickers for the extra rows |
+| 23 | 1.42 | Rarity colours and effects: Rare glow, SSR holo foil, Legendary gold shimmer and sparkles |

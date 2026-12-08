@@ -671,18 +671,60 @@
   .st-art.big{ width:180px; margin:6px auto 10px; }
   .st-art img{ position:absolute; inset:6%; width:88%; height:88%; object-fit:contain; }
   .st-art.locked img{ filter:brightness(0); opacity:0.55; }
-  .st-art.locked{ border-color:var(--paper-line); }
   .st-ph{ font-size:26px; font-weight:700; color:var(--r-col, var(--ink-soft)); }
   .st-art.big .st-ph{ font-size:60px; }
   .st-art.locked .st-ph{ color:var(--ink-soft); opacity:0.6; }
   .st-lock{ position:absolute; right:4px; bottom:2px; font-size:13px; }
-  .r-common{ --r-col:var(--ink-soft); }
+  /* Rarity: Common gray, Uncommon green, Rare blue + glow, SSR holographic
+     foil that follows tilt/pointer (--tx/--ty) with a sweeping sheen,
+     Legendary metallic gold with a slow shimmer and sparkles on unlock.
+     Locked stickers keep only the border colour. */
+  .r-common{ --r-col:#8E8A80; }
   .r-uncommon{ --r-col:var(--moss); }
-  .r-rare{ --r-col:var(--indigo); }
-  .r-ssr{ --r-col:var(--gold); }
-  .r-legendary{ --r-col:var(--hanko); }
-  .st-art.r-legendary:not(.locked){ box-shadow:0 0 0 2px var(--gold); }
+  .r-rare{ --r-col:#5B8FD9; }
+  .r-ssr{ --r-col:#B58AE0; }
+  .r-legendary{ --r-col:var(--gold); }
+  .st-art.r-rare:not(.locked){ box-shadow:0 0 12px rgba(91,143,217,0.55); }
+  .st-art.r-ssr:not(.locked), .st-art.r-legendary:not(.locked){ border-color:transparent; }
+  .st-art.r-ssr:not(.locked){
+    background:
+      linear-gradient(var(--card),var(--card)) padding-box,
+      linear-gradient(calc(115deg + var(--tx,0) * 60deg),#ff6b9a,#ffb36b,#f5f07a,#6bffb0,#6bc8ff,#b07cff,#ff6b9a) border-box;
+  }
+  .st-art.r-ssr:not(.locked)::before{
+    content:""; position:absolute; inset:0; pointer-events:none; z-index:2; mix-blend-mode:screen; opacity:0.28;
+    background:linear-gradient(115deg,#ff6b9a,#ffb36b,#f5f07a,#6bffb0,#6bc8ff,#b07cff,#ff6b9a);
+    background-size:300% 300%;
+    background-position:calc(50% + var(--tx,0) * 50%) calc(50% + var(--ty,0) * 50%);
+  }
+  .st-art.r-ssr:not(.locked)::after, .st-art.r-legendary:not(.locked)::after{
+    content:""; position:absolute; inset:0; pointer-events:none; z-index:3;
+    background:linear-gradient(105deg, transparent 35%, rgba(255,255,255,0.45) 50%, transparent 65%);
+    background-size:250% 100%; background-position:150% 0;
+    animation:stSheen 3.2s ease-in-out infinite;
+  }
+  .st-art.r-legendary:not(.locked){
+    background:
+      linear-gradient(var(--card),var(--card)) padding-box,
+      linear-gradient(135deg,#8a6416,#f6dc8a,#b8872a,#fff1b8,#9c7420) border-box;
+    background-size:100% 100%, 300% 300%;
+    animation:stGold 4s ease-in-out infinite;
+    box-shadow:0 0 14px rgba(217,180,90,0.45);
+  }
+  .st-art.r-legendary:not(.locked)::after{ animation-duration:4.5s; background:linear-gradient(105deg, transparent 38%, rgba(255,240,190,0.55) 50%, transparent 62%); background-size:250% 100%; }
+  @keyframes stSheen{ 0%{ background-position:150% 0; } 60%,100%{ background-position:-50% 0; } }
+  @keyframes stGold{ 0%,100%{ background-position:0 0, 0% 50%; } 50%{ background-position:0 0, 100% 50%; } }
   .rarity-badge{ display:inline-block; padding:3px 10px; border-radius:var(--radius-pill); border:1px solid var(--r-col); color:var(--r-col); font-size:12px; font-weight:700; letter-spacing:0.04em; }
+  .rarity-badge.r-ssr{ border-color:transparent; color:#1b1b1b; background:linear-gradient(115deg,#ff9ab8,#ffd09a,#f5f07a,#9affc8,#9ad8ff,#c8a4ff); }
+  .rarity-badge.r-legendary{ border-color:transparent; color:#3a2a05; background:linear-gradient(135deg,#b8872a,#f6dc8a,#c9962e); background-size:200% 200%; animation:stGold 4s ease-in-out infinite; }
+  .st-spark{ position:absolute; width:10px; height:10px; pointer-events:none; z-index:4; background:radial-gradient(circle,#fff6cc 0 30%,rgba(246,220,138,0.9) 40%,transparent 70%); clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%); animation:stSpark 1.4s ease-out both; }
+  @keyframes stSpark{ 0%{ transform:scale(0) rotate(0); opacity:0; } 30%{ opacity:1; } 100%{ transform:scale(1.6) rotate(90deg) translate(var(--sx),var(--sy)); opacity:0; } }
+  .st-sheet .st-art.big{ overflow:hidden; }
+  .st-spark-wrap{ position:relative; width:180px; margin:0 auto; }
+  @media (prefers-reduced-motion: reduce){
+    .st-art::after, .st-art.r-legendary, .rarity-badge.r-legendary, .st-sheet.celebrate .st-art{ animation:none !important; }
+    .st-spark{ display:none; }
+  }
   .st-sheet{ text-align:center; }
   .st-sheet h2{ margin:4px 0 8px; }
   .st-how{ margin-top:16px; font-size:15px; }
@@ -3109,6 +3151,35 @@ function pullSticker(){
   return st;
 }
 
+function sparklesHtml(){
+  return Array.from({ length:9 }, (_, i)=>{
+    const a = (i / 9) * Math.PI * 2, r = 70 + Math.random() * 30;
+    const x = 90 + Math.cos(a) * r * 0.75, y = 90 + Math.sin(a) * r * 0.75;
+    return `<span class="st-spark" style="left:${x.toFixed(0)}px;top:${y.toFixed(0)}px;--sx:${(Math.cos(a)*14).toFixed(0)}px;--sy:${(Math.sin(a)*14).toFixed(0)}px;animation-delay:${(0.3 + i*0.07).toFixed(2)}s"></span>`;
+  }).join('');
+}
+
+/* SSR foil follows the pointer, or the phone's tilt, via --tx/--ty (-1..1). */
+(function(){
+  const root = document.documentElement;
+  let pending = null;
+  const set = (x, y)=>{
+    pending = [Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y))];
+    requestAnimationFrame(()=>{ if(!pending) return; root.style.setProperty('--tx', pending[0].toFixed(3)); root.style.setProperty('--ty', pending[1].toFixed(3)); pending = null; });
+  };
+  window.addEventListener('pointermove', e=> set(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1), { passive:true });
+  window.addEventListener('deviceorientation', e=>{ if(e.gamma != null) set(e.gamma / 35, ((e.beta || 45) - 45) / 35); }, { passive:true });
+})();
+/* iOS only sends tilt after the user allows it; ask on the first sticker tap. */
+let tiltAsked = false;
+function askTiltPermission(){
+  if(tiltAsked) return;
+  tiltAsked = true;
+  if(window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function'){
+    DeviceOrientationEvent.requestPermission().catch(()=>{});
+  }
+}
+
 function stickerArtHtml(st, locked, big){
   return `<div class="st-art r-${st.rarity} ${locked?'locked':''} ${big?'big':''}">
     <span class="st-ph">${locked ? '?' : '★'}</span>
@@ -3135,7 +3206,7 @@ function openStickerSheet(id, celebrate){
   el.innerHTML = `
     <div class="sheet st-sheet ${celebrate?'celebrate':''}" role="dialog" aria-modal="true">
       ${celebrate ? '<div class="st-new">New sticker</div>' : ''}
-      ${stickerArtHtml(st, !owned, true)}
+      <div class="st-spark-wrap">${stickerArtHtml(st, !owned, true)}${celebrate && owned && st.rarity === 'legendary' ? sparklesHtml() : ''}</div>
       <h2>${name}</h2>
       <span class="rarity-badge r-${st.rarity}">${RARITY_LABEL[st.rarity]}</span>
       ${!gacha ? `<div class="st-how"><div class="end-label">How to unlock</div>${st.hint}</div>` : ''}
@@ -3176,7 +3247,7 @@ function renderStickers(){
     ${choiceRow('data-st-tab', [['achievements','Achievements'],['collection','Collection']], stickerTab)}
     ${body}`;
   document.querySelectorAll('[data-st-tab]').forEach(b=> b.onclick = ()=>{ stickerTab = b.dataset.stTab; renderStickers(); });
-  document.querySelectorAll('[data-sticker]').forEach(b=> b.onclick = ()=> openStickerSheet(b.dataset.sticker, creator));
+  document.querySelectorAll('[data-sticker]').forEach(b=> b.onclick = ()=>{ askTiltPermission(); openStickerSheet(b.dataset.sticker, creator); });
   const pullBtn = document.getElementById('pullBtn');
   if(pullBtn) pullBtn.onclick = ()=>{
     const st = pullSticker();
