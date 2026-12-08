@@ -69,7 +69,7 @@ Negative prompt (if the tool has one):
 ## Approval checklist
 
 - [ ] Every fixed trait is there
-- [ ] Nothing from the never lists (this sheet and `art/style.md`)
+- [ ] Nothing from the never lists (this sheet and `art/style.md`), except overrides the scene asked for and the log notes
 - [ ] Colors match the palette next to the turnaround
 - [ ] Proportions match the turnaround
 - [ ] Hands, accessories and asymmetric details are correct (hair parting, which side a clip is on)

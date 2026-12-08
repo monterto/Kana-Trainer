@@ -63,7 +63,7 @@ Amber eyes (#C8873A). Small hairpin on the right side of her head, above the ear
 Cream cardigan (#F3EBDD) over a white collared blouse with a red ribbon tie (#D9584A), indigo pleated knee-length skirt (#3E5A7E).
 Dark plum line art (#2A2430), flat cel shading with one shadow tone per color.
 {SCENE}
-Match the attached character sheet exactly, unless the scene above says otherwise.
+Match the attached reference images exactly, unless the scene above says otherwise.
 ```
 
 Negative prompt (if the tool has one):
@@ -71,6 +71,16 @@ Negative prompt (if the tool has one):
 ```
 glasses, earrings, ponytail, long hair, extra accessories, gradients, realistic shading, 3D, text, background, border
 ```
+
+## Turnaround prompt (makes ref/turnaround.png)
+
+Attach `icon-512.png` so the pin matches. Paste the master prompt with this as `{SCENE}`:
+
+```
+Character turnaround sheet on a flat light gray background: four full-body views side by side at the same scale, front, three-quarter, side profile and back. Neutral standing pose, arms relaxed, calm smile. The same outfit and hair in every view. The hairpin is on her right side in every view where it's visible. No text, no labels.
+```
+
+Make several, pick the best, fix details by editing, and repeat until M approves it. That image becomes v1.
 
 ## References
 
@@ -83,7 +93,7 @@ glasses, earrings, ponytail, long hair, extra accessories, gradients, realistic 
 ## Approval checklist
 
 - [ ] Every fixed trait is there
-- [ ] Nothing from the never lists (this sheet and `art/style.md`)
+- [ ] Nothing from the never lists (this sheet and `art/style.md`), except overrides the scene asked for and the log notes
 - [ ] Colors match the palette next to the turnaround
 - [ ] Proportions match the turnaround
 - [ ] Hands, accessories and asymmetric details are correct (hair parting, which side a clip is on)
