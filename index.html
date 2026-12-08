@@ -2967,7 +2967,7 @@ function renderSettings(){
         ${defaultNote(s.directionMode !== d.directionMode, ADV_LABELS.directionMode[d.directionMode], 'data-reset-key="directionMode"')}
       </div>
       <div class="field">
-        <label>Tap grid</label>
+        <label>Multiple choice</label>
         ${choiceRow('data-gs', [['unlocked',ADV_LABELS.gridScope.unlocked],['all',ADV_LABELS.gridScope.all]], s.gridScope==='all'?'all':'unlocked')}
         ${defaultNote(s.gridScope !== d.gridScope, ADV_LABELS.gridScope[d.gridScope], 'data-reset-key="gridScope"')}
       </div>
