@@ -143,6 +143,13 @@
     border:1px solid var(--paper-line); border-radius:var(--radius-sm); cursor:pointer;
   }
   .field.flash{ outline:2px solid var(--indigo); outline-offset:6px; border-radius:var(--radius-sm); transition:outline-color 0.3s; }
+  .row-sheet-actions{ display:flex; flex-direction:column; gap:10px; }
+  .row-sheet-actions .muted-btn{ padding:14px; font-size:15px; }
+  .row-lock-btn{ grid-column:1 / -1; justify-self:start; margin-top:4px; }
+  .row-line .rk.locked{ color:var(--ink-soft); opacity:0.55; }
+  .info-inline{ width:24px; height:24px; font-size:13px; margin-left:6px; vertical-align:middle; }
+  .bonus-info{ margin:4px 0 12px; display:flex; flex-direction:column; gap:4px; }
+  .bonus-info[hidden]{ display:none; }
   h4.adv-script{ font-size:14px; margin:22px 0 10px; color:var(--ink); }
   .adv-actions{ display:flex; flex-direction:column; gap:10px; }
   .mode-switcher{ position:relative; flex-shrink:0; }
@@ -1200,7 +1207,19 @@ function gridPool(card){
   if(state.settings.gridScope === 'all'){
     return kanaListForScript(scriptId).filter(isRowEnabled);
   }
-  return activeKanaList(scriptId);
+  const pool = activeKanaList(scriptId);
+  /* A preview row is still locked, so its characters aren't in the
+     unlocked pool: add them, or the right answer wouldn't be on the grid. */
+  if(session && session.preview){
+    session.previewItems.forEach(it=>{ if(!pool.some(p=>p.kana===it.kana)) pool.push(it); });
+  }
+  return pool;
+}
+
+/* True when a row is open only because it was unlocked early, i.e. it
+   wouldn't be open on progress alone. Only these rows offer Lock. */
+function isEarlyUnlocked(scriptId, rowId){
+  return isForceUnlocked(scriptId, rowId) && !naturallyUnlockedRowIds(scriptId).has(rowId);
 }
 
 function isForceUnlocked(scriptId, rowId){
@@ -1865,8 +1884,9 @@ function rowProgressHtml(scriptId){
       </div>`;
     }).join('') : '';
 
+    const early = isUnlocked && isEarlyUnlocked(scriptId, row.id);
     return `<div class="row-block">
-      <button class="row-line ${isUnlocked?'unlocked-row':''}" ${isUnlocked?`data-row-detail="${detailId}" aria-expanded="false"`:'disabled'}>
+      <button class="row-line unlocked-row" ${isUnlocked?`data-row-detail="${detailId}" aria-expanded="false"`:`data-locked-row="${row.id}" data-script="${scriptId}" aria-haspopup="dialog"`}>
         <span class="rk ${row.optional?'label':''} ${isUnlocked?'':'locked'}">${row.optional ? row.label : row.items.map(i=>i[0]).join('')}</span>
         <div class="bar">
           <div class="seg seg-mature" style="width:${isUnlocked?pctOf(counts.mature):0}%"></div>
@@ -1876,9 +1896,75 @@ function rowProgressHtml(scriptId){
         <span class="pct">${isUnlocked? matureCount+'/'+denom : '🔒'}</span>
         ${isUnlocked ? '<span class="row-caret">⌄</span>' : ''}
       </button>
-      ${isUnlocked ? `<div class="row-detail" id="${detailId}" hidden>${chips}</div>` : ''}
+      ${isUnlocked ? `<div class="row-detail" id="${detailId}" hidden>${chips}${early ? `<button class="reset-one row-lock-btn" type="button" data-lock-row="${row.id}" data-script="${scriptId}">Lock</button>` : ''}</div>` : ''}
     </div>`;
   }).join('');
+}
+
+/* ---------- Locked row: Preview / Unlock ----------
+   Preview: one practice round of the row built from throwaway card
+   objects. Nothing is saved: no card records, totals, daily budget or
+   unlock progress change. Unlock: the same early unlock as Settings >
+   Advanced (rowOverrides 'unlock'). */
+function rowById(scriptId, rowId){ return SCRIPT_DEFS[scriptId].rows.find(r=>r.id===rowId); }
+function rowTitle(row){ return row.optional ? row.label : row.items.map(i=>i[0]).join(''); }
+
+function openRowSheet(scriptId, rowId){
+  const row = rowById(scriptId, rowId);
+  if(!row) return;
+  let el = document.getElementById('rowSheet');
+  if(!el){
+    el = document.createElement('div');
+    el.id = 'rowSheet';
+    el.className = 'sheet-backdrop';
+    document.body.appendChild(el);
+    el.addEventListener('click', e=>{ if(e.target === el) el.hidden = true; });
+  }
+  el.innerHTML = `
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rowSheetTitle">
+      <h2 id="rowSheetTitle" class="${row.optional?'':'jp'}">${rowTitle(row)}</h2>
+      <div class="row-sheet-actions">
+        <button class="start-btn" id="rowPreviewBtn" type="button">Preview</button>
+        <button class="muted-btn" id="rowUnlockBtn" type="button">Unlock</button>
+        <button class="muted-btn" id="rowCancelBtn" type="button">Cancel</button>
+      </div>
+      <p class="help" style="margin:10px 0 0;">Preview is practice only.</p>
+    </div>`;
+  el.hidden = false;
+  document.getElementById('rowPreviewBtn').focus();
+  document.getElementById('rowCancelBtn').onclick = ()=>{ el.hidden = true; };
+  document.getElementById('rowPreviewBtn').onclick = ()=>{ el.hidden = true; startRowPreview(scriptId, rowId); };
+  document.getElementById('rowUnlockBtn').onclick = ()=>{
+    el.hidden = true;
+    if(!state.rowOverrides[scriptId]) state.rowOverrides[scriptId] = {};
+    state.rowOverrides[scriptId][rowId] = 'unlock';
+    persistState();
+    renderHome();
+  };
+}
+document.addEventListener('keydown', e=>{
+  const el = document.getElementById('rowSheet');
+  if(e.key === 'Escape' && el && !el.hidden) el.hidden = true;
+});
+
+function startRowPreview(scriptId, rowId){
+  const items = kanaListForScript(scriptId).filter(k=>k.rowId===rowId);
+  const queue = [];
+  items.forEach(item=> directionsForMode().forEach(direction=>{
+    queue.push({
+      kana:item.kana, romaji:item.romaji, meaning:item.meaning, script:item.script,
+      rowId:item.rowId, rowIndex:item.rowIndex, direction,
+      phase:'new', interval:0, ease:2.5, reps:0, lapses:0, dueDate:null,
+      reviewsCount:0, correctCount:0, lastLatency:null
+    });
+  }));
+  shuffle(queue);
+  session = applySessionLimits({ queue, pos:0, correctCount:0, total:queue.length, naturalSliceByScript:{} });
+  session.scriptMode = scriptId;
+  session.preview = true;
+  session.previewItems = items;
+  session.previewSeen = new Set();
+  setRoute('study');
 }
 
 function renderHome(){
@@ -2027,6 +2113,19 @@ function renderHome(){
     };
   });
 
+  document.querySelectorAll('[data-locked-row]').forEach(b=>{
+    b.onclick = ()=> openRowSheet(b.dataset.script, b.dataset.lockedRow);
+  });
+  /* Lock only removes the early unlock. The row goes back to unlocking
+     on progress; its cards and their history are kept untouched. */
+  document.querySelectorAll('[data-lock-row]').forEach(b=>{
+    b.onclick = ()=>{
+      delete state.rowOverrides[b.dataset.script][b.dataset.lockRow];
+      persistState();
+      renderHome();
+    };
+  });
+
   if(due === 0){
     const nextAt = nextAvailableAt(scriptMode);
     if(nextAt !== null){
@@ -2078,6 +2177,7 @@ document.addEventListener('click', (e)=>{
        so the frequency tapers off with recovery rather than needing its
        own decay logic. */
 function needsIntro(card){
+  if(session && session.preview) return !session.previewSeen.has(card.kana);
   const otherDirection = card.direction === 'production' ? 'recognition' : 'production';
   const otherCard = state.cards[cardKey(card.kana, otherDirection)];
   const everSeenBefore = card.reviewsCount > 0 || (otherCard && otherCard.reviewsCount > 0);
@@ -2104,6 +2204,7 @@ function renderIntroScreen(card, cardKeyStr){
   const contBtn = document.getElementById('introContinueBtn');
   contBtn.onclick = ()=>{
     introAcknowledgedKey = cardKeyStr;
+    if(session.preview) session.previewSeen.add(card.kana);
     renderCard();
   };
   contBtn.focus({ preventScroll:true });
@@ -2236,7 +2337,9 @@ function renderCard(){
 
   function applyAnswer(correct){
     const latency = Date.now() - startTime;
-    const result = graded(card, correct, latency);
+    const result = session.preview
+      ? (correct ? { requeue:false } : { requeue:true, lag: randBetween(RELEARN_LAG[0], RELEARN_LAG[1]) })
+      : graded(card, correct, latency);
     session.pos++;
     session.answers++;
     if(correct) session.correctCount++;
@@ -2260,7 +2363,7 @@ function renderCard(){
       session.carriedOver.delete(cardKeyStr);
       session.finishedKeys.add(cardKeyStr);
     }
-    persistState();
+    if(!session.preview) persistState();
     return { cappedOut };
   }
 
@@ -2497,7 +2600,7 @@ function renderSessionEnd(){
       <div class="num">${answeredKeys.length ? pct + '%' : '—'}</div>
       <p>${summary}</p>
       ${retries > 0 ? `<p class="help">${retries} retr${retries===1?'y':'ies'}</p>` : ''}
-      ${session.carriedOver && session.carriedOver.size ? `<p class="help">${session.carriedOver.size} carried over</p>` : ''}
+      ${!session.preview && session.carriedOver && session.carriedOver.size ? `<p class="help">${session.carriedOver.size} carried over</p>` : ''}
       ${moreDue > 0 ? `<button class="start-btn" id="continueBtn" style="max-width:260px;margin:20px auto 0;">Keep studying (${moreDue})</button>` : ''}
       <button class="start-btn" id="doneBtn" style="max-width:260px;margin:${moreDue>0?'12px':'20px'} auto 0;background:transparent;color:var(--ink);border:1px solid var(--paper-line);">Back to overview</button>
     </div>
@@ -2610,6 +2713,7 @@ function renderStats(){
    advanced setting that differs from its default shows the default and
    a Reset button, and "Restore defaults" resets them all at once. */
 let advancedOpen = false;
+let bonusInfoOpen = false;
 const ADV_LABELS = {
   directionMode: { both:'Both', recognition:'Romaji → kana', production:'Kana → romaji' },
   gridScope: { unlocked:'Unlocked', all:'All' }
@@ -2672,7 +2776,12 @@ function renderSettings(){
       ${choiceRow('data-th', [['dark','Dark'],['light','Light']], s.theme==='light'?'light':'dark')}
     </div>
     <div class="field">
-      <label>Extra rows</label>
+      <label>Extra rows <button class="info-btn info-inline" id="bonusInfoBtn" type="button" aria-label="About extra rows" aria-expanded="${bonusInfoOpen}">ⓘ</button></label>
+      <div class="note-box bonus-info" id="bonusInfo" ${bonusInfoOpen?'':'hidden'}>
+        <div><strong>Youon:</strong> combined sounds like <span class="jp">きゃ</span> kya, <span class="jp">しゅ</span> shu. 33 per script.</div>
+        <div><strong>Travel kanji:</strong> 8 sign words like <span class="jp">危険</span> danger, <span class="jp">非常口</span> emergency exit.</div>
+        <div>Both come after the base rows.</div>
+      </div>
       <div class="setting-line"><span>Youon (Hiragana)</span>${choiceRow('data-yo', onOff, s.includeYouonHiragana?'on':'off', 'data-yo-script="hiragana"')}</div>
       <div class="setting-line"><span>Youon (Katakana)</span>${choiceRow('data-yo', onOff, s.includeYouonKatakana?'on':'off', 'data-yo-script="katakana"')}</div>
       <div class="setting-line"><span>Travel kanji</span>${choiceRow('data-travel', onOff, s.includeTravelKanji?'on':'off')}</div>
@@ -2739,6 +2848,12 @@ function renderSettings(){
   ENABLED_SCRIPTS.forEach(wireUnlockList);
 
   document.getElementById('advancedGroup').addEventListener('toggle', e=>{ advancedOpen = e.target.open; });
+  document.getElementById('bonusInfoBtn').onclick = (e)=>{
+    e.preventDefault();
+    bonusInfoOpen = !bonusInfoOpen;
+    document.getElementById('bonusInfo').hidden = !bonusInfoOpen;
+    e.currentTarget.setAttribute('aria-expanded', String(bonusInfoOpen));
+  };
 
   /* Two-tap confirm for anything that wipes several settings at once. */
   function confirmTap(btn, idleLabel, action){
