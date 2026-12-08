@@ -722,7 +722,7 @@
       <li>Learn kana and kanji with spaced repetition.</li>
       <li>Tap Start. New characters are shown once, then tested.</li>
       <li>Draw, then reveal. Self-graded.</li>
-      <li>Prefer multiple choice? Set Answer by to Tap. <button class="reset-one" id="infoAnswerByBtn" type="button">Open setting</button></li>
+      <li>Prefer multiple choice? Set Answer format to Multiple choice. <button class="reset-one" id="infoAnswerByBtn" type="button">Open setting</button></li>
       <li>Missed cards come back. Short sessions work best.</li>
       <li>Rows unlock as you learn them.</li>
       <li>Basic settings cover most needs. Advanced changes pacing.</li>
@@ -1853,7 +1853,7 @@ function closeInfo(){ infoSheet.hidden = true; infoBtn.focus(); }
 infoBtn.onclick = openInfo;
 document.getElementById('infoCloseBtn').onclick = closeInfo;
 infoSheet.addEventListener('click', e=>{ if(e.target === infoSheet) closeInfo(); });
-/* Shortcut from the info sheet straight to the Answer by setting. */
+/* Shortcut from the info sheet straight to the Answer format setting. */
 document.getElementById('infoAnswerByBtn').onclick = ()=>{
   infoSheet.hidden = true;
   setRoute('settings');
@@ -2114,10 +2114,10 @@ function renderHome(){
     <div class="welcome">
       <h2>Welcome</h2>
       <p class="help" style="margin:0 0 10px;">Short sessions, a few times a day.</p>
+      <p class="help" style="margin:0 0 6px;">Answer format</p>
       <div class="choice-row">
-        <span class="help" style="align-self:center;margin:0;">Answer by:</span>
-        <button data-welcome-method="draw" class="${kanaMethod==='draw'?'active':''}">Draw</button>
-        <button data-welcome-method="select" class="${kanaMethod==='select'?'active':''}">Tap</button>
+        <button data-welcome-method="draw" class="${kanaMethod==='draw'?'active':''}">Drawing</button>
+        <button data-welcome-method="select" class="${kanaMethod==='select'?'active':''}">Multiple choice</button>
       </div>
       <button class="muted-btn" id="welcomeDoneBtn" style="margin-top:12px;">OK</button>
     </div>`;
@@ -2923,10 +2923,10 @@ function renderSettings(){
   $main.innerHTML = `
     <h3 class="settings-section" style="margin-top:0;">Basic</h3>
     <div class="field" id="answerByField">
-      <label>Answer by</label>
+      <label>Answer format</label>
       ${ENABLED_SCRIPTS.map(id=>`
         <div class="setting-line"><span>${SCRIPT_DEFS[id].label}</span>
-          ${choiceRow('data-ki', [['draw','Draw'],['select','Tap']], s.kanaInputMode[id], `data-ki-script="${id}"`)}
+          ${choiceRow('data-ki', [['draw','Drawing'],['select','Multiple choice']], s.kanaInputMode[id], `data-ki-script="${id}"`)}
         </div>`).join('')}
     </div>
     <div class="field">
