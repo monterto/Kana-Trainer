@@ -583,7 +583,8 @@
   .ref-detail-kana{ font-size:36px; color:var(--ink); flex-shrink:0; }
   .ref-detail-body{ flex:1; }
   .ref-detail-primary{ font-size:18px; font-weight:600; color:var(--ink); }
-  .ref-detail-alts{ font-size:18px; font-weight:400; color:var(--ink-soft); }
+  .ref-detail-alts{ font-size:15px; font-weight:400; color:var(--ink-soft); }
+  .ref-detail-meaning{ font-size:16px; color:var(--ink); margin-top:2px; }
 
   .feedback{
     margin-top:18px; min-height:26px; font-size:15px; font-weight:600;
@@ -2611,6 +2612,32 @@ function renderSessionEnd(){
 }
 
 /* ---------- Answer key ---------- */
+/* Every spelling the typed-answer check accepts for a character, for the
+   answer key. Candidates are built here and then run through
+   checkTypedAnswer() itself, so the key can never list a spelling the
+   check rejects. Case and spacing variants are not listed. */
+function macronize(r){
+  return r.replace(/ou|oo/g,'ō').replace(/uu/g,'ū').replace(/aa/g,'ā');
+}
+function acceptedForms(item){
+  const card = { kana:item.kana, romaji:item.romaji, meaning:item.meaning, script:item.script };
+  const ok = s => checkTypedAnswer(card, s).correct;
+  const candidates = altSpellings(item.romaji, item.kana);
+  if(item.script === 'kanji'){
+    /* Short form drops only long-vowel doubles (kyuu → kyu, ookii → okii);
+       the check also accepts rarer collapses, which aren't listed. */
+    candidates.push(macronize(item.romaji), item.romaji.replace(/ou|oo/g,'o').replace(/uu/g,'u').replace(/aa/g,'a'));
+  }
+  const readingAlts = [...new Set(candidates)].filter(s => s !== item.romaji && ok(s));
+  const meanings = acceptedMeanings(item.meaning);
+  const meaningAlts = meanings.slice(1);
+  /* Verbs also accept the "to …" form. */
+  if(meanings.length && String(item.rowId).startsWith('verbs')){
+    meanings.forEach(m => { const v = 'to ' + m; if(ok(v)) meaningAlts.push(v); });
+  }
+  return { reading:item.romaji, readingAlts, meaning:meanings[0] || '', meaningAlts };
+}
+
 function renderReference(){
   const current = (state.settings.studyScript === 'mixed' || !SCRIPT_DEFS[state.settings.studyScript] || !SCRIPT_DEFS[state.settings.studyScript].enabled)
     ? 'hiragana' : state.settings.studyScript;
@@ -2657,14 +2684,14 @@ function renderReferenceFor(scriptId){
       btn.classList.add('active');
       const kana = btn.dataset.kana;
       const item = ALL_KANA_LIST.find(k=>k.kana===kana);
-      const accepted = altSpellings(item.romaji, kana);
-      const alternates = accepted.filter(a=>a!==item.romaji);
+      const forms = acceptedForms(item);
+      const alts = list => list.length ? ' <span class="ref-detail-alts">(' + list.join(', ') + ')</span>' : '';
       const detail = document.getElementById('refDetail');
       detail.innerHTML = `
         <div class="ref-detail-kana jp">${kana}</div>
         <div class="ref-detail-body">
-          <div class="ref-detail-primary">${item.romaji}${alternates.length ? ' <span class="ref-detail-alts">(' + alternates.join(', ') + ')</span>' : ''}</div>
-          ${isKanji ? `<div class="ref-detail-alts">${item.meaning}</div>` : ''}
+          <div class="ref-detail-primary">${forms.reading}${alts(forms.readingAlts)}</div>
+          ${forms.meaning ? `<div class="ref-detail-meaning">${forms.meaning}${alts(forms.meaningAlts)}</div>` : ''}
         </div>
       `;
     };
