@@ -624,6 +624,19 @@
   }
   .feedback.good{ color:var(--moss); }
   .feedback.bad{ color:var(--hanko); }
+  /* Typed cards: the grade replaces the prompt line at the top of the card. */
+  .feedback.top{ margin:0 0 12px; min-height:0; font-size:22px; line-height:1.25; position:relative; z-index:1; }
+  .feedback.top:empty{ display:none; }
+  .feedback.top .typo-btn{ display:block; margin:8px auto 0; font-weight:400; }
+  .card.graded .prompt-label{ display:none; }
+  .card.graded-good{ border-color:var(--moss); box-shadow:0 0 0 2px var(--moss); }
+  .card.graded-bad{ border-color:var(--hanko); box-shadow:0 0 0 2px var(--hanko); }
+  .card.graded-good .romaji-input{ border-color:var(--moss); }
+  .card.graded-bad .romaji-input{ border-color:var(--hanko); }
+  .auto-bar{ position:absolute; left:0; top:0; height:4px; width:0; z-index:1; }
+  .card.graded-good .auto-bar{ background:var(--moss); }
+  .card.graded-bad .auto-bar{ background:var(--hanko); }
+  @keyframes autoBar{ from{ width:0; } to{ width:100%; } }
 
   .next-btn{
     margin-top:16px;
@@ -2340,13 +2353,14 @@ function renderCard(){
 
   if(card.direction === 'production'){
     body = `
+      <div class="auto-bar" id="autoBar"></div>
+      <div class="feedback top" id="feedback"></div>
       <div class="prompt-label">${card.meaning ? 'Type the reading or the meaning' : 'Type the reading'}</div>
       <div class="prompt-kana jp">${card.kana}</div>
       <div class="answer-area">
         <input type="text" id="romajiInput" class="romaji-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="go" placeholder="${card.meaning ? 'reading or meaning…' : 'type romaji…'}">
         <div class="submit-row"><button class="submit-btn" id="submitBtn">Check</button></div>
       </div>
-      <div class="feedback" id="feedback"></div>
     `;
   } else if(drawMode){
     body = `
@@ -2475,7 +2489,7 @@ function renderCard(){
   function showFeedback(correct, info, prevDueDate){
     const fb = document.getElementById('feedback');
     if(!fb) return;
-    fb.className = 'feedback ' + (correct?'good':'bad');
+    fb.className = 'feedback ' + (fb.classList.contains('top') ? 'top ' : '') + (correct?'good':'bad');
     let text;
     if(info.homophoneChosen){
       text = 'Correct — ' + info.homophoneChosen + ' is also read "' + card.romaji + '"';
@@ -2503,6 +2517,7 @@ function renderCard(){
     showFeedback(correct, Object.assign({}, info, { cappedOut:r.cappedOut }), snapshot.card.dueDate);
     if(info.advance){ renderCard(); return; } // draw mode: grading is the last step
     refreshSessionBar();
+    if(card.direction === 'production'){ finishTyped(correct, snapshot); return; }
     document.querySelectorAll('.grid button, #submitBtn, #romajiInput, #clearBtn, #revealBtn, #selfYes, #selfNo').forEach(el=> el.disabled = true);
 
     /* Tap-grid and typed answers wait for Continue so the feedback can be
@@ -2534,6 +2549,54 @@ function renderCard(){
     cont.focus();
   }
 
+  /* Typed answers move on by themselves: the grade shows big at the top of
+     the card (above the keyboard) with a bar counting down, longer after a
+     miss. The input keeps focus so the phone keyboard stays up between
+     cards. Enter or a tap on the card skips the wait. */
+  let autoTimer = null;
+  function finishTyped(correct, snapshot){
+    const cardEl = document.querySelector('.card');
+    const input = document.getElementById('romajiInput');
+    const submitBtn = document.getElementById('submitBtn');
+    const bar = document.getElementById('autoBar');
+    input.readOnly = true;
+    submitBtn.disabled = true;
+    const advance = ()=>{
+      clearTimeout(autoTimer);
+      if(cardEl.isConnected) renderCard();
+    };
+    const schedule = (ok)=>{
+      clearTimeout(autoTimer);
+      const ms = ok ? 1200 : 3500;
+      cardEl.classList.remove('graded-good','graded-bad');
+      cardEl.classList.add('graded', ok ? 'graded-good' : 'graded-bad');
+      bar.style.animation = 'none'; void bar.offsetWidth;
+      bar.style.animation = `autoBar ${ms}ms linear forwards`;
+      autoTimer = setTimeout(advance, ms);
+    };
+    schedule(correct);
+    if(!correct){
+      const typo = document.createElement('button');
+      typo.className = 'typo-btn';
+      typo.type = 'button';
+      typo.textContent = 'Count as right';
+      /* pointerdown default would move focus off the input and drop the keyboard */
+      typo.addEventListener('pointerdown', e=> e.preventDefault());
+      typo.onclick = (e)=>{
+        e.stopPropagation();
+        restoreSnapshot(snapshot);
+        const r2 = applyAnswer(true);
+        showFeedback(true, { override:true, cappedOut:r2.cappedOut }, snapshot.card.dueDate);
+        refreshSessionBar();
+        schedule(true);
+      };
+      document.getElementById('feedback').appendChild(typo);
+    }
+    cardEl.addEventListener('click', ()=>{ if(cardEl.classList.contains('graded')) advance(); });
+    input.addEventListener('keydown', e=>{ if(e.key === 'Enter'){ e.preventDefault(); advance(); } });
+    input.focus({ preventScroll:true });
+  }
+
   if(card.direction === 'production'){
     const input = document.getElementById('romajiInput');
     const submitBtn = document.getElementById('submitBtn');
@@ -2543,6 +2606,7 @@ function renderCard(){
       setTimeout(()=> touchTyping ? scrollCardToTop() : input.scrollIntoView({ block:'center', behavior:'smooth' }), 250);
     });
     function submit(){
+      if(answered) return;
       const raw = input.value.trim();
       if(!raw) return;
       const res = checkTypedAnswer(card, raw);
