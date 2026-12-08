@@ -7,7 +7,7 @@
 - Name: 香奈 Kana, "Kana-chan". Sounds like 仮名 (kana, the scripts).
 - Role in the app: the mascot. Star of the achievement and collection stickers.
 - Personality in three words: cheerful, hard-working, a bit proud
-- Age range / build: young adult student (around 18–20), slim, average height
+- Age range / build: young woman, 20–25, university student, slim, average height
 
 ## Palette (locked)
 
@@ -50,14 +50,14 @@ Defaults. A scene slot can override any of these on purpose (for example a ponyt
 - Glasses, earrings, other hair accessories
 - Hair longer than the shoulders, ponytails, buns
 - A specific real school's uniform or crest
-- A sexualized pose or outfit, or looking younger than a student
+- A sexualized pose or outfit, or looking younger than her 20s
 
 ## Master prompt
 
 Copied word for word every time. Only `{SCENE}` changes. Add the style suffix from `art/style.md` at the end.
 
 ```
-Kana, an original anime girl, young adult student, slim, full-body proportions (1:6.5 head-to-body).
+Kana, an original anime woman in her early twenties, university student, slim, full-body proportions (1:6.5 head-to-body).
 Shoulder-length straight ink-navy hair (#2B3347) with side-swept bangs parted on her left.
 Amber eyes (#C8873A). Small hairpin on the right side of her head, above the ear: a navy (#1F3A4D) rounded square with a cream (#E9E4D8) kanji 仮, like a tiny app icon.
 Cream cardigan (#F3EBDD) over a white collared blouse with a red ribbon tie (#D9584A), indigo pleated knee-length skirt (#3E5A7E).
@@ -104,3 +104,4 @@ Make several, pick the best, fix details by editing, and repeat until M approves
 | Version | Date | Change |
 |---|---|---|
 | v0 | 2026-12-08 | Draft: name picked by M, rest proposed. M: pin is the app icon's 仮, no prop, never list is overridable |
+| v0 | 2026-12-08 | M: age 20–25 |
