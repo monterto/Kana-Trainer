@@ -134,6 +134,7 @@
     .sheet{ border-radius:var(--radius-lg); }
   }
   .sheet h2{ font-size:20px; margin:0 0 10px; }
+  .app-ver{ margin-top:10px; font-size:12px; color:var(--ink-soft); text-align:center; }
   .sheet ul{ margin:0 0 18px; padding-left:18px; color:var(--ink-soft); font-size:15px; line-height:1.7; }
   .setting-line{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; flex-wrap:wrap; }
   .setting-line > span{ font-size:14px; }
@@ -727,6 +728,7 @@
       <li>Basic settings cover most needs. Advanced changes pacing.</li>
     </ul>
     <button class="start-btn" id="infoCloseBtn" type="button">Close</button>
+    <div class="app-ver" id="appVersion"></div>
   </div>
 </div>
 
@@ -1831,7 +1833,22 @@ document.addEventListener('click', (e)=>{
 /* ---------- Info sheet ---------- */
 const infoBtn = document.getElementById('infoBtn');
 const infoSheet = document.getElementById('infoSheet');
-function openInfo(){ closeMenu(); closeModePanel(); infoSheet.hidden = false; document.getElementById('infoCloseBtn').focus(); }
+function openInfo(){ closeMenu(); closeModePanel(); infoSheet.hidden = false; showAppVersion(); document.getElementById('infoCloseBtn').focus(); }
+/* The version is the service worker's cache name, asked from the worker
+   that is serving this page, so it shows what is actually running. */
+function showAppVersion(){
+  const el = document.getElementById('appVersion');
+  const show = name => { const m = /v[\d.]+$/.exec(name || ''); if(m) el.textContent = m[0]; };
+  const sw = navigator.serviceWorker;
+  if(sw && sw.controller){
+    const ch = new MessageChannel();
+    ch.port1.onmessage = e => show(e.data && e.data.version);
+    sw.controller.postMessage({ type:'version' }, [ch.port2]);
+  }
+  if(window.caches && !el.textContent){
+    caches.keys().then(keys=>{ if(!el.textContent) show(keys.find(k=>k.startsWith('kana-trainer-'))); }).catch(()=>{});
+  }
+}
 function closeInfo(){ infoSheet.hidden = true; infoBtn.focus(); }
 infoBtn.onclick = openInfo;
 document.getElementById('infoCloseBtn').onclick = closeInfo;
