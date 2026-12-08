@@ -452,6 +452,35 @@
     background:transparent; color:var(--ink-soft); cursor:pointer;
   border-radius:var(--radius-sm);}
   .draw-tools button:hover{ color:var(--ink); border-color:var(--indigo); }
+  .draw-pair{ display:flex; gap:12px; justify-content:center; align-items:flex-start; }
+  .draw-slot{ display:flex; flex-direction:column; align-items:center; }
+  .answer-slot, .answer-reading{ display:none; }
+  .answer-box{
+    width:140px; height:140px; display:flex; align-items:center; justify-content:center;
+    background:var(--card); border:1px solid var(--moss); border-radius:var(--radius-sm);
+  }
+  .answer-box .answer-kana{ font-size:96px; line-height:1; }
+  .draw-wrap.revealed canvas.draw-canvas{ width:140px; height:140px; cursor:default; }
+  .draw-wrap.revealed .answer-slot{ display:flex; }
+  .draw-wrap.revealed .draw-tools{ display:none; }
+  .draw-wrap.revealed .answer-reading{ display:block; }
+  .answer-reading{ margin-top:12px; }
+  /* Same height before and after reveal, so the thumb zone below never
+     moves: Reveal and Wrong/Right sit in exactly the same spot. */
+  #drawWrap{ min-height:272px; }
+  .speak-btn{
+    font-size:20px; vertical-align:middle; margin-left:6px; padding:4px 12px;
+    background:transparent; border:1px solid var(--paper-line); border-radius:var(--radius-pill);
+    color:var(--ink); cursor:pointer;
+  }
+  .thumb-zone{ display:flex; gap:12px; margin-top:22px; height:120px; }
+  .thumb-zone button{ flex:1; border:none; border-radius:var(--radius-lg); font-size:19px; font-weight:700; cursor:pointer; }
+  .reveal-big{ background:var(--indigo); color:#F7F3E8; }
+  .grade-big{ display:none; color:#fff; }
+  .grade-big.no{ background:var(--hanko); }
+  .grade-big.yes{ background:var(--moss); }
+  .thumb-zone.revealed .reveal-big{ display:none; }
+  .thumb-zone.revealed .grade-big{ display:block; }
   .reveal-compare{
     display:flex; align-items:center; justify-content:center;
     margin-top:6px;
@@ -2057,16 +2086,24 @@ function renderCard(){
       <div class="prompt-label">Draw the matching ${charWord} from memory</div>
       <div class="prompt-romaji">${card.romaji}</div>
       ${homophoneNote}
-      <div class="draw-wrap">
-        <canvas id="drawCanvas" class="draw-canvas" width="220" height="220"></canvas>
-        <div class="draw-tools">
-          <button id="clearBtn" type="button">Clear</button>
-          <button id="revealBtn" type="button">Reveal answer</button>
+      <div class="draw-wrap" id="drawWrap">
+        <div class="draw-pair">
+          <div class="draw-slot">
+            <canvas id="drawCanvas" class="draw-canvas" width="220" height="220"></canvas>
+          </div>
+          <div class="draw-slot answer-slot">
+            <div class="answer-box"><span class="answer-kana jp">${card.kana}</span></div>
+          </div>
         </div>
-        <div id="revealZone"></div>
-        <div class="kbd-hint">Keys: Space reveals · 1 = wrong · 2 = right · Enter continues</div>
+        <div class="draw-tools"><button id="clearBtn" type="button">Clear</button></div>
+        ${('speechSynthesis' in window) ? '<div class="answer-reading"><button class="speak-btn" id="speakBtn" type="button" aria-label="Play">🔊</button></div>' : ''}
       </div>
-      <div class="feedback" id="feedback"></div>
+      <div class="thumb-zone">
+        <button class="reveal-big" id="revealBtn" type="button">Reveal</button>
+        <button class="grade-big no" id="selfNo" type="button">Wrong</button>
+        <button class="grade-big yes" id="selfYes" type="button">Right</button>
+      </div>
+      <div class="kbd-hint">Space: reveal · 1: wrong · 2: right</div>
     `;
   } else {
     const pool = gridPool(card);
@@ -2194,11 +2231,12 @@ function renderCard(){
     const snapshot = takeSnapshot();
     const r = applyAnswer(correct);
     showFeedback(correct, Object.assign({}, info, { cappedOut:r.cappedOut }), snapshot.card.dueDate);
+    if(info.advance){ renderCard(); return; } // draw mode: grading is the last step
     refreshSessionBar();
     document.querySelectorAll('.grid button, #submitBtn, #romajiInput, #clearBtn, #revealBtn, #selfYes, #selfNo').forEach(el=> el.disabled = true);
 
-    /* Every answer mode waits for Continue now. Draw mode used to move on
-       by itself after half a second, before the feedback could be read. */
+    /* Tap-grid and typed answers wait for Continue so the feedback can be
+       read. Draw mode returned above: its reveal already is the feedback. */
     const actions = document.createElement('div');
     const cont = document.createElement('button');
     cont.className = 'next-btn';
@@ -2279,7 +2317,11 @@ function renderCard(){
       const cy = (e.touches ? e.touches[0].clientY : e.clientY) - r.top;
       return [cx*scale, cy*scale];
     }
-    function start(e){ e.preventDefault(); drawing = true; [lastX,lastY] = pos(e); }
+    function start(e){
+      e.preventDefault();
+      if(wrap.classList.contains('revealed')) return; // drawing is frozen once revealed
+      drawing = true; [lastX,lastY] = pos(e);
+    }
     function move(e){
       if(!drawing) return;
       e.preventDefault();
@@ -2294,34 +2336,48 @@ function renderCard(){
 
     document.getElementById('clearBtn').onclick = ()=>{ ctx.clearRect(0,0,SIZE,SIZE); drawGuides(); };
 
+    /* Reveal swaps the page in place: the drawing shrinks to the left, the
+       correct character appears beside it with its reading, and the
+       Reveal button in the thumb zone becomes Wrong / Right. Grading goes
+       straight to the next card, with no Continue step. */
+    const wrap = document.getElementById('drawWrap');
     const revealBtn = document.getElementById('revealBtn');
-    revealBtn.onclick = ()=>{
-      revealBtn.disabled = true;
-      document.getElementById('clearBtn').disabled = true;
-      document.getElementById('revealZone').innerHTML = `
-        <div class="reveal-compare">
-          <div class="answer-kana jp">${card.kana}</div>
-        </div>
-        <div class="self-grade">
-          <button class="no" id="selfNo">I was wrong</button>
-          <button class="yes" id="selfYes">I had it right</button>
-        </div>
-      `;
-      document.getElementById('selfYes').onclick = ()=> finish(true);
-      document.getElementById('selfNo').onclick = ()=> finish(false);
-    };
+    const zone = document.querySelector('.thumb-zone');
+    function speak(){
+      try{
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(card.kana);
+        u.lang = 'ja-JP';
+        speechSynthesis.speak(u);
+      }catch(err){}
+    }
+    const speakBtn = document.getElementById('speakBtn');
+    if(speakBtn) speakBtn.onclick = speak;
+    function reveal(){
+      if(wrap.classList.contains('revealed')) return;
+      drawing = false;
+      wrap.classList.add('revealed');
+      zone.classList.add('revealed');
+    }
+    function grade(correct){
+      if(answered || !wrap.classList.contains('revealed')) return;
+      finish(correct, { advance:true });
+    }
+    revealBtn.onclick = reveal;
+    document.getElementById('selfYes').onclick = ()=> grade(true);
+    document.getElementById('selfNo').onclick = ()=> grade(false);
 
     keyHandler = (e)=>{
       if(answered) return;
-      const revealed = !!document.getElementById('selfYes');
+      const revealed = wrap.classList.contains('revealed');
       if(!revealed && (e.key === ' ' || e.key === 'Enter')){
-        if(e.target && e.target.tagName === 'BUTTON') return; // let a focused button handle its own key
+        if(e.target && e.target.tagName === 'BUTTON' && e.target !== revealBtn) return;
         e.preventDefault();
-        revealBtn.click();
+        reveal();
       } else if(revealed && e.key === '1'){
-        e.preventDefault(); finish(false);
+        e.preventDefault(); grade(false);
       } else if(revealed && e.key === '2'){
-        e.preventDefault(); finish(true);
+        e.preventDefault(); grade(true);
       }
     };
   } else {
