@@ -120,6 +120,8 @@
     .menu-btn{ padding:7px 10px; }
     .info-btn{ width:30px; height:30px; font-size:15px; }
   }
+  .back-btn{ flex-shrink:0; width:34px; height:34px; border-radius:50%; background:transparent; border:1px solid var(--paper-line); color:var(--ink); font-size:18px; line-height:1; cursor:pointer; padding:0; }
+  .back-btn[hidden]{ display:none; }
   .info-btn{
     flex-shrink:0; width:34px; height:34px; border-radius:50%;
     background:transparent; border:1px solid var(--paper-line); color:var(--ink-soft);
@@ -814,6 +816,7 @@
 <header>
   <div class="title-row">
     <div class="title-wrap">
+      <button class="back-btn" id="backBtn" type="button" aria-label="Back" hidden>←</button>
       <h1><span class="jp kana-mark">仮</span><span class="title-text"> Kana Trainer</span></h1>
       <button class="info-btn" id="infoBtn" type="button" aria-label="How it works" aria-haspopup="dialog">ⓘ</button>
     </div>
@@ -834,6 +837,7 @@
     <button data-route="home">Study</button>
     <button data-route="reference">Answer key</button>
     <button data-route="stats">Stats</button>
+    <button data-route="stickers">Stickers</button>
     <button data-route="settings">Settings</button>
   </div>
 </header>
@@ -2019,18 +2023,66 @@ function setRoute(r){
     });
   }
   document.querySelectorAll('.menu-panel button[data-route]').forEach(b=>{
-    const isActive = b.dataset.route === r || (b.dataset.route==='home' && (r==='study' || r==='end')) || (b.dataset.route==='settings' && r==='stickers');
+    const isActive = b.dataset.route === r || (b.dataset.route==='home' && (r==='study' || r==='end'));
     b.classList.toggle('active', isActive);
   });
   closeMenu();
+  const back = document.getElementById('backBtn');
+  if(back) back.hidden = !['stats','reference','settings','stickers'].includes(r);
+  if(r === 'home') disarmBack(); else armBack();
   render();
   applyPendingUpdate();
 }
 
+/* ---------- System back ----------
+   Android's back gesture pops browser history, which would close the
+   installed app. While anything other than the plain home screen is
+   showing, one extra history entry sits on top ("armed"). Back pops it,
+   and the app handles it instead: close the open sheet or menu, end a
+   session (to the summary), or return home. At plain home the entry is
+   gone, so back leaves the app as usual. */
+let ignoreNextPop = false;
+function armBack(){
+  if(!history.state || history.state.kt !== 'top') history.pushState({ kt:'top' }, '');
+}
+function disarmBack(){
+  if(history.state && history.state.kt === 'top' && !ignoreNextPop){ ignoreNextPop = true; history.back(); }
+}
+/* After a sheet or menu closes: back at plain home should leave the app. */
+function maybeDisarm(){
+  if(route === 'home' && !openOverlays().length) disarmBack();
+}
+function openOverlays(){
+  return ['stickerSheet','rowSheet','infoSheet','menuPanel','modePanel']
+    .map(id=> document.getElementById(id)).filter(el=> el && !el.hidden);
+}
+function closeTopOverlay(){
+  const open = openOverlays();
+  if(!open.length) return false;
+  const el = open[0];
+  if(el.id === 'infoSheet') closeInfo();
+  else if(el.id === 'menuPanel') closeMenu();
+  else if(el.id === 'modePanel') closeModePanel();
+  else el.hidden = true;
+  return true;
+}
+window.addEventListener('popstate', ()=>{
+  if(ignoreNextPop){
+    ignoreNextPop = false;
+    // Something may have opened while the pop was in flight: re-arm for it.
+    if(route !== 'home' || openOverlays().length) armBack();
+    return;
+  }
+  if(closeTopOverlay()){ /* sheet or menu closed */ }
+  else if(route === 'study') setRoute('end');
+  else if(route !== 'home'){ session = null; setRoute('home'); }
+  if(route !== 'home' || openOverlays().length) armBack();
+});
+
 const menuBtn = document.getElementById('menuBtn');
 const menuPanel = document.getElementById('menuPanel');
-function openMenu(){ closeModePanel(); menuPanel.hidden = false; menuBtn.setAttribute('aria-expanded','true'); }
-function closeMenu(){ menuPanel.hidden = true; menuBtn.setAttribute('aria-expanded','false'); }
+function openMenu(){ closeModePanel(); armBack(); menuPanel.hidden = false; menuBtn.setAttribute('aria-expanded','true'); }
+function closeMenu(){ menuPanel.hidden = true; menuBtn.setAttribute('aria-expanded','false'); maybeDisarm(); }
 menuBtn.onclick = (e)=>{ e.stopPropagation(); menuPanel.hidden ? openMenu() : closeMenu(); };
 document.querySelectorAll('.menu-panel button[data-route]').forEach(b=>{
   b.onclick = ()=> setRoute(b.dataset.route);
@@ -2042,7 +2094,7 @@ document.addEventListener('click', (e)=>{
 /* ---------- Info sheet ---------- */
 const infoBtn = document.getElementById('infoBtn');
 const infoSheet = document.getElementById('infoSheet');
-function openInfo(){ closeMenu(); closeModePanel(); infoSheet.hidden = false; showAppVersion(); document.getElementById('infoCloseBtn').focus(); }
+function openInfo(){ closeMenu(); closeModePanel(); armBack(); infoSheet.hidden = false; showAppVersion(); document.getElementById('infoCloseBtn').focus(); }
 /* The version is the service worker's cache name, asked from the worker
    that is serving this page, so it shows what is actually running. */
 function showAppVersion(){
@@ -2058,7 +2110,7 @@ function showAppVersion(){
     caches.keys().then(keys=>{ if(!el.textContent) show(keys.find(k=>k.startsWith('kana-trainer-'))); }).catch(()=>{});
   }
 }
-function closeInfo(){ infoSheet.hidden = true; infoBtn.focus(); }
+function closeInfo(){ infoSheet.hidden = true; infoBtn.focus(); maybeDisarm(); }
 /* 7 quick taps on the version line toggle creator mode. */
 (function(){
   const row = document.getElementById('appVerRow');
@@ -2097,8 +2149,8 @@ document.addEventListener('keydown', e=>{ if(e.key === 'Escape' && !infoSheet.hi
 /* ---------- Header mode switcher ---------- */
 const modePillBtn = document.getElementById('modePillBtn');
 const modePanel = document.getElementById('modePanel');
-function openModePanel(){ closeMenu(); modePanel.hidden = false; modePillBtn.setAttribute('aria-expanded','true'); }
-function closeModePanel(){ modePanel.hidden = true; modePillBtn.setAttribute('aria-expanded','false'); }
+function openModePanel(){ closeMenu(); armBack(); modePanel.hidden = false; modePillBtn.setAttribute('aria-expanded','true'); }
+function closeModePanel(){ modePanel.hidden = true; modePillBtn.setAttribute('aria-expanded','false'); maybeDisarm(); }
 modePillBtn.onclick = (e)=>{ e.stopPropagation(); modePanel.hidden ? openModePanel() : closeModePanel(); };
 document.addEventListener('click', (e)=>{
   if(!modePanel.hidden && !modePanel.contains(e.target) && e.target !== modePillBtn) closeModePanel();
@@ -2227,7 +2279,7 @@ function openRowSheet(scriptId, rowId){
     el.id = 'rowSheet';
     el.className = 'sheet-backdrop';
     document.body.appendChild(el);
-    el.addEventListener('click', e=>{ if(e.target === el) el.hidden = true; });
+    el.addEventListener('click', e=>{ if(e.target === el){ el.hidden = true; maybeDisarm(); } });
   }
   el.innerHTML = `
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rowSheetTitle">
@@ -2239,9 +2291,10 @@ function openRowSheet(scriptId, rowId){
       </div>
       <p class="help" style="margin:10px 0 0;">Preview is practice only.</p>
     </div>`;
+  armBack();
   el.hidden = false;
   document.getElementById('rowPreviewBtn').focus();
-  document.getElementById('rowCancelBtn').onclick = ()=>{ el.hidden = true; };
+  document.getElementById('rowCancelBtn').onclick = ()=>{ el.hidden = true; maybeDisarm(); };
   document.getElementById('rowPreviewBtn').onclick = ()=>{ el.hidden = true; startRowPreview(scriptId, rowId); };
   document.getElementById('rowUnlockBtn').onclick = ()=>{
     el.hidden = true;
@@ -3200,7 +3253,7 @@ function openStickerSheet(id, celebrate){
     el.id = 'stickerSheet';
     el.className = 'sheet-backdrop';
     document.body.appendChild(el);
-    el.addEventListener('click', e=>{ if(e.target === el) el.hidden = true; });
+    el.addEventListener('click', e=>{ if(e.target === el){ el.hidden = true; maybeDisarm(); } });
   }
   const name = (gacha && !owned) ? '?' : stickerName(st);
   el.innerHTML = `
@@ -3213,8 +3266,9 @@ function openStickerSheet(id, celebrate){
       ${st.flavor && owned ? `<p class="st-flavor">${st.flavor}</p>` : ''}
       <button class="start-btn" id="stickerCloseBtn" type="button">Close</button>
     </div>`;
+  armBack();
   el.hidden = false;
-  document.getElementById('stickerCloseBtn').onclick = ()=>{ el.hidden = true; };
+  document.getElementById('stickerCloseBtn').onclick = ()=>{ el.hidden = true; maybeDisarm(); };
 }
 
 let stickerTab = 'achievements';
@@ -3592,9 +3646,6 @@ function renderSettings(){
 
     <h3 class="settings-section">Progress</h3>
     <div class="field">
-      <button class="start-btn" id="stickersBtn" type="button" style="max-width:260px;">Stickers</button>
-    </div>
-    <div class="field">
       <div class="io-row">
         <button class="primary" id="exportBtn">Export</button>
         <button id="importBtn">Import</button>
@@ -3728,7 +3779,6 @@ function renderSettings(){
   };
 
   document.getElementById('exportBtn').onclick = exportProgress;
-  document.getElementById('stickersBtn').onclick = ()=> setRoute('stickers');
   document.getElementById('importBtn').onclick = ()=> document.getElementById('importFile').click();
 
   confirmTap(document.getElementById('resetBtn'), 'Reset progress', ()=>{
@@ -3798,6 +3848,8 @@ if(restored) state = restored;
 rolloverDay();
 applyTheme();
 updateModePill();
+history.replaceState({ kt:'base' }, '');
+document.getElementById('backBtn').onclick = ()=>{ session = null; setRoute('home'); };
 setRoute('home');
 
 if('virtualKeyboard' in navigator){

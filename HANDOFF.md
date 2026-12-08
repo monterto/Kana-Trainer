@@ -27,7 +27,7 @@ It's hosted on GitHub Pages from `main`, has no build step and no dependencies, 
 
 ## Versioning and updates
 
-- `CACHE_NAME = 'kana-trainer-vX.YY'` in `service-worker.js`. Bump the minor number in every PR that changes app files. The current version is **v1.42**.
+- `CACHE_NAME = 'kana-trainer-vX.YY'` in `service-worker.js`. Bump the minor number in every PR that changes app files. The current version is **v1.43**.
 - The info sheet (ⓘ) shows the running version. The worker returns its `CACHE_NAME` in response to a `{type:'version'}` message.
 - The install step uses `cache: 'reload'`, so GitHub Pages' 10-minute HTTP cache can't store stale files.
 - `applyPendingUpdate()` reloads to a new version only outside a study session, so an update never kills a session in progress.
@@ -65,7 +65,11 @@ Search for these names. The sections are marked with `/* ---------- X ----------
   - The Answer key's `acceptedForms()` runs candidates through the same check, so it never lists a spelling the check would reject.
   - After an answer, typed cards advance on their own (1.2 s if right, 3.5 s if wrong) with a countdown bar. "Count as right" regrades the card. The input keeps focus so the phone keyboard stays up.
   - On touch devices, `body.typing` plus `scrollCardToTop()` scroll the card above the keyboard without restyling it.
-- **Screens and routes** (`setRoute(r)` / `render()`): `home`, `study`, `end`, `stats`, `reference` (the Answer key), `settings`, `stickers`.
+- **Screens and routes** (`setRoute(r)` / `render()`): `home`, `study`, `end`, `stats`, `reference` (the Answer key), `settings`, `stickers`. The ☰ menu lists Study, Answer key, Stats, Stickers and Settings.
+- **Back navigation:**
+  - Android's system back is handled in-app. While anything but the plain home screen is showing, one extra history entry is "armed" (`armBack`/`disarmBack`/`maybeDisarm`). The `popstate` handler closes the top sheet or menu, takes a session to its summary, or returns home.
+  - At plain home, back leaves the app as normal. Opening a new sheet or menu must call `armBack()`, and closing one at home should call `maybeDisarm()`.
+  - The header also has a ← button on Stats, Answer key, Settings and Stickers, for iOS, which has no system back.
 - **Home:**
   - The stats line, then the streak card (`streakDays()`, `weekDotsHtml()`), Start, and Free study.
   - Row progress (`rowProgressHtml`) shows the started rows plus the next locked row with "N more to unlock". The rest sit behind "Show all rows".
@@ -83,7 +87,7 @@ Search for these names. The sections are marked with `/* ---------- X ----------
   - `grantDailyCredit()` gives 1 credit on a day's first graded answer, or 2 on every 7th streak day.
   - `pullSticker()` costs 1 credit and picks a tier by weights 60/25/12/3 among tiers with stickers left. It never gives a duplicate.
 - **Saved state:** `state.stickers = { earned: {id: timestamp}, credits, sessions }`.
-- **Gallery:** Settings → Stickers (`renderStickers`).
+- **Gallery:** ☰ → Stickers (`renderStickers`).
   - Locked stickers show the art as a silhouette with a lock, or a "?" tile when there's no art yet.
   - Tapping a sticker opens `openStickerSheet()`: name, rarity, "How to unlock", and flavor (shown only when filled in).
 - **Adding art:** drop `stickers/<id>.png` (a transparent cutout, ~512²) and fill in `name` and `flavor` in the arrays. No other code change is needed.
@@ -135,3 +139,4 @@ There's no test suite. Changes are checked by driving the page headlessly with p
 | 21 | — | This handoff file (docs only, no cache bump) |
 | 22 | 1.41 | Sticker rarity: per-set C/U/R/SSR ladder, kanji U/R/R/Legendary; stickers for the extra rows |
 | 23 | 1.42 | Rarity colours and effects: Rare glow, SSR holo foil, Legendary gold shimmer and sparkles |
+| 24 | 1.43 | Stickers in the ☰ menu; system back navigates in-app; header back arrow |
