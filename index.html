@@ -363,6 +363,16 @@
   .more-rows[hidden]{ display:none; }
   .rows-toggle{ margin-top:12px; }
   .home-stats{ margin:0 0 14px; font-size:14px; color:var(--ink-soft); }
+  .streak-card{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 16px; padding:12px 14px; background:var(--card); border:1px solid var(--paper-line); border-radius:var(--radius); }
+  .streak-num{ font-size:14px; color:var(--ink-soft); white-space:nowrap; }
+  .streak-num strong{ color:var(--hanko); font-size:22px; font-weight:700; margin-right:2px; }
+  .week-dots{ display:flex; gap:8px; margin-left:auto; }
+  .week-day{ display:flex; flex-direction:column; align-items:center; gap:4px; font-size:10px; color:var(--ink-soft); }
+  .week-day .dot{ width:14px; height:14px; border-radius:50%; border:1.5px solid var(--paper-line); }
+  .week-day.done .dot{ background:var(--hanko); border-color:var(--hanko); }
+  .week-day.today{ color:var(--ink); font-weight:700; }
+  .week-day.today .dot{ border-color:var(--ink-soft); }
+  .week-day.today.done .dot{ border-color:var(--hanko); }
   .home-stats strong{ color:var(--ink); font-size:20px; font-weight:600; margin-right:2px; }
   .row-line .pct{ width:44px; text-align:right; color:var(--ink-soft); font-size:12px; flex-shrink:0; }
   .row-line .row-caret{ font-size:11px; color:var(--ink-soft); transition:transform 0.15s; flex-shrink:0; width:12px; }
@@ -1004,6 +1014,42 @@ function applyTheme(){
 /* LOCAL calendar date, not UTC. toISOString() is always UTC, which made
    the daily new-character budget reset mid-afternoon/evening for anyone
    west of Greenwich (e.g. 4–5pm in US Pacific) instead of at midnight. */
+/* ---------- Streak ----------
+   A day counts once any answer is graded that day. The streak runs back
+   from today, or from yesterday when today has no answers yet, so it
+   isn't shown as broken before the day's first session. */
+function dayStr(d){
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function markStudiedToday(){
+  if(!Array.isArray(state.studyDays)) state.studyDays = [];
+  const t = todayStr();
+  if(!state.studyDays.includes(t)){
+    state.studyDays.push(t);
+    if(state.studyDays.length > 400) state.studyDays = state.studyDays.slice(-400);
+  }
+}
+function streakDays(){
+  const days = new Set(state.studyDays || []);
+  const d = new Date();
+  if(!days.has(dayStr(d))) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while(days.has(dayStr(d))){ n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function weekDotsHtml(){
+  const days = new Set(state.studyDays || []);
+  const today = new Date();
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+  return ['M','T','W','T','F','S','S'].map((letter,i)=>{
+    const d = new Date(monday); d.setDate(monday.getDate() + i);
+    const s = dayStr(d);
+    const cls = [days.has(s) ? 'done' : '', s === dayStr(today) ? 'today' : ''].join(' ');
+    return `<span class="week-day ${cls}"><span class="dot"></span>${letter}</span>`;
+  }).join('');
+}
+
 function todayStr(){
   const d = new Date();
   return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
@@ -1031,6 +1077,7 @@ function freshState(){
     totals: { reviews:0, correct:0 },
     rowOverrides: { hiragana:{}, katakana:{}, kanji:{} },  // per script: rowId -> 'unlock' | 'lock'
     seenWelcome: false,      // first-run guide on the Study tab dismissed
+    studyDays: [],           // local dates (YYYY-MM-DD) with at least one graded answer, for the streak
     createdAt: Date.now()
   };
 }
@@ -1113,6 +1160,7 @@ function migrateState(raw){
     delete raw.forcedRows;
   }
 
+  if(!Array.isArray(raw.studyDays)) raw.studyDays = [];
   if(typeof raw.newIntroducedToday === 'number'){
     raw.newIntroducedToday = { hiragana: raw.newIntroducedToday, katakana: 0, kanji: 0 };
   } else if(!raw.newIntroducedToday){
@@ -1296,6 +1344,7 @@ const MAX_INTERVAL_DAYS = 60;   // cap how far reviews can stretch, so even full
                                  // drifting to months-long silence as ease compounds over time
 
 function graded(card, correct, latencyMs){
+  markStudiedToday();
   state.totals.reviews++;
   card.reviewsCount++;
   card.lastLatency = latencyMs;
@@ -2117,6 +2166,7 @@ function renderHome(){
   }
 
   const leeches = leechCount(scriptMode);
+  const streak = streakDays();
 
   /* The primary button should never be a dead end. If nothing is strictly
      due, fall back to an unlimited refresher pulled from everything
@@ -2178,6 +2228,10 @@ function renderHome(){
   $main.innerHTML = `
     ${welcomeHtml}
     <p class="home-stats"><strong>${due}</strong> due · <strong>${learnedChars}/${homeChars.length}</strong> learned</p>
+    <div class="streak-card">
+      ${streak > 0 ? `<div class="streak-num"><strong>${streak}</strong> day streak</div>` : ''}
+      <div class="week-dots">${weekDotsHtml()}</div>
+    </div>
     <button class="start-btn" id="startBtn" ${primaryDisabled?'disabled':''}>${primaryLabel}</button>
     ${waitBlockHtml}
     ${scriptMode==='mixed' ? `<p class="help">Review only. No new characters.</p>` : ''}
