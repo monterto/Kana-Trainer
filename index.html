@@ -680,6 +680,8 @@
   .r-uncommon{ --r-col:var(--moss); }
   .r-rare{ --r-col:var(--indigo); }
   .r-ssr{ --r-col:var(--gold); }
+  .r-ur{ --r-col:var(--hanko); }
+  .st-art.r-ur:not(.locked){ box-shadow:0 0 0 2px var(--gold); }
   .rarity-badge{ display:inline-block; padding:3px 10px; border-radius:var(--radius-pill); border:1px solid var(--r-col); color:var(--r-col); font-size:12px; font-weight:700; letter-spacing:0.04em; }
   .st-sheet{ text-align:center; }
   .st-sheet h2{ margin:4px 0 8px; }
@@ -2980,8 +2982,8 @@ const STICKER_SETS = [
   { id:'katakana', label:'Katakana' },
   { id:'kanji',    label:'Kanji' }
 ];
-const RARITY_LABEL = { common:'Common', uncommon:'Uncommon', rare:'Rare', ssr:'SSR' };
-const RARITY_ORDER = ['common','uncommon','rare','ssr'];
+const RARITY_LABEL = { common:'Common', uncommon:'Uncommon', rare:'Rare', ssr:'SSR', ur:'UR' };
+const RARITY_ORDER = ['common','uncommon','rare','ssr','ur'];
 
 function scriptLearnedCount(ctx, script){ return [...ctx.learned].filter(k=> k.startsWith(script + '|')).length; }
 function scriptAllLearned(ctx, script){
@@ -3008,17 +3010,17 @@ const ACHIEVEMENT_STICKERS = [
   { id:'gen-reviews-100',  set:'general', name:'100 reviews',  rarity:'common',   hint:'Answer 100 cards',          flavor:'', test: c=> c.reviews >= 100 },
   { id:'gen-reviews-1000', set:'general', name:'1000 reviews', rarity:'rare',     hint:'Answer 1,000 cards',        flavor:'', test: c=> c.reviews >= 1000 },
   { id:'hira-first-row',   set:'hiragana', name:'First row',    rarity:'common',   hint:'Learn a full hiragana row', flavor:'', test: c=> scriptRowLearned(c,'hiragana') },
-  { id:'hira-10',          set:'hiragana', name:'10 learned',   rarity:'common',   hint:'Learn 10 hiragana',         flavor:'', test: c=> scriptLearnedCount(c,'hiragana') >= 10 },
-  { id:'hira-25',          set:'hiragana', name:'25 learned',   rarity:'uncommon', hint:'Learn 25 hiragana',         flavor:'', test: c=> scriptLearnedCount(c,'hiragana') >= 25 },
-  { id:'hira-all',         set:'hiragana', name:'All hiragana', rarity:'rare',     hint:'Learn every hiragana',      flavor:'', test: c=> scriptAllLearned(c,'hiragana') },
+  { id:'hira-10',          set:'hiragana', name:'10 learned',   rarity:'uncommon',   hint:'Learn 10 hiragana',         flavor:'', test: c=> scriptLearnedCount(c,'hiragana') >= 10 },
+  { id:'hira-25',          set:'hiragana', name:'25 learned',   rarity:'rare', hint:'Learn 25 hiragana',         flavor:'', test: c=> scriptLearnedCount(c,'hiragana') >= 25 },
+  { id:'hira-all',         set:'hiragana', name:'All hiragana', rarity:'ssr',     hint:'Learn every hiragana',      flavor:'', test: c=> scriptAllLearned(c,'hiragana') },
   { id:'kata-first-row',   set:'katakana', name:'First row',    rarity:'common',   hint:'Learn a full katakana row', flavor:'', test: c=> scriptRowLearned(c,'katakana') },
-  { id:'kata-10',          set:'katakana', name:'10 learned',   rarity:'common',   hint:'Learn 10 katakana',         flavor:'', test: c=> scriptLearnedCount(c,'katakana') >= 10 },
-  { id:'kata-25',          set:'katakana', name:'25 learned',   rarity:'uncommon', hint:'Learn 25 katakana',         flavor:'', test: c=> scriptLearnedCount(c,'katakana') >= 25 },
-  { id:'kata-all',         set:'katakana', name:'All katakana', rarity:'rare',     hint:'Learn every katakana',      flavor:'', test: c=> scriptAllLearned(c,'katakana') },
-  { id:'kanji-first',      set:'kanji',   name:'First kanji',  rarity:'common',   hint:'Learn a kanji',             flavor:'', test: c=> scriptLearnedCount(c,'kanji') >= 1 },
-  { id:'kanji-10',         set:'kanji',   name:'10 learned',   rarity:'uncommon', hint:'Learn 10 kanji',            flavor:'', test: c=> scriptLearnedCount(c,'kanji') >= 10 },
+  { id:'kata-10',          set:'katakana', name:'10 learned',   rarity:'uncommon',   hint:'Learn 10 katakana',         flavor:'', test: c=> scriptLearnedCount(c,'katakana') >= 10 },
+  { id:'kata-25',          set:'katakana', name:'25 learned',   rarity:'rare', hint:'Learn 25 katakana',         flavor:'', test: c=> scriptLearnedCount(c,'katakana') >= 25 },
+  { id:'kata-all',         set:'katakana', name:'All katakana', rarity:'ssr',     hint:'Learn every katakana',      flavor:'', test: c=> scriptAllLearned(c,'katakana') },
+  { id:'kanji-first',      set:'kanji',   name:'First kanji',  rarity:'uncommon',   hint:'Learn a kanji',             flavor:'', test: c=> scriptLearnedCount(c,'kanji') >= 1 },
+  { id:'kanji-10',         set:'kanji',   name:'10 learned',   rarity:'rare', hint:'Learn 10 kanji',            flavor:'', test: c=> scriptLearnedCount(c,'kanji') >= 10 },
   { id:'kanji-25',         set:'kanji',   name:'25 learned',   rarity:'rare',     hint:'Learn 25 kanji',            flavor:'', test: c=> scriptLearnedCount(c,'kanji') >= 25 },
-  { id:'kanji-all',        set:'kanji',   name:'All kanji',    rarity:'ssr',      hint:'Learn every kanji',         flavor:'', test: c=> scriptAllLearned(c,'kanji') }
+  { id:'kanji-all',        set:'kanji',   name:'All kanji',    rarity:'ur',      hint:'Learn every kanji',         flavor:'', test: c=> scriptAllLearned(c,'kanji') }
 ];
 /* Collection pool: 16 Common, 8 Uncommon, 4 Rare, 2 SSR. Names and flavor
    come with the art; until then they show as numbers. */
