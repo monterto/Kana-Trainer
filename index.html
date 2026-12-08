@@ -70,6 +70,8 @@
   body{ transition:background 0.15s, color 0.15s; }
   *{box-sizing:border-box;}
   html,body{margin:0;padding:0;}
+  /* No pull-to-refresh: an accidental swipe shouldn't reload the app. */
+  html,body{ overscroll-behavior-y:none; }
   body{
     background:var(--paper);
     color:var(--ink);
@@ -372,7 +374,9 @@
   .streak-num strong{ color:var(--hanko); font-size:22px; font-weight:700; margin-right:2px; }
   .week-dots{ display:flex; gap:8px; margin-left:auto; }
   .week-day{ display:flex; flex-direction:column; align-items:center; gap:4px; font-size:10px; color:var(--ink-soft); }
-  .week-day .dot{ width:14px; height:14px; border-radius:50%; border:1.5px solid var(--paper-line); }
+  .week-day .dot{ position:relative; width:14px; height:14px; border-radius:50%; border:1.5px solid var(--paper-line); }
+  .week-day.link .dot::before{ content:""; position:absolute; right:100%; top:50%; width:10px; height:4px; margin-top:-2px; background:var(--hanko); }
+  .week-day.today .dot{ width:18px; height:18px; margin-top:-2px; }
   .week-day.done .dot{ background:var(--hanko); border-color:var(--hanko); }
   .week-day.today{ color:var(--ink); font-weight:700; }
   .week-day.today .dot{ border-color:var(--ink-soft); }
@@ -1130,16 +1134,19 @@ function streakDays(){
   while(days.has(dayStr(d))){ n++; d.setDate(d.getDate() - 1); }
   return n;
 }
+/* The last 7 days, ending today on the right. Back-to-back study days are
+   joined by a line so a streak reads as one chain. */
 function weekDotsHtml(){
   const days = new Set(state.studyDays || []);
   const today = new Date();
-  const monday = new Date(today);
-  monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
-  return ['M','T','W','T','F','S','S'].map((letter,i)=>{
-    const d = new Date(monday); d.setDate(monday.getDate() + i);
-    const s = dayStr(d);
-    const cls = [days.has(s) ? 'done' : '', s === dayStr(today) ? 'today' : ''].join(' ');
-    return `<span class="week-day ${cls}"><span class="dot"></span>${letter}</span>`;
+  const letters = ['S','M','T','W','T','F','S'];
+  let prevDone = false;
+  return Array.from({ length:7 }, (_, i)=>{
+    const d = new Date(today); d.setDate(today.getDate() - (6 - i));
+    const done = days.has(dayStr(d));
+    const cls = [done ? 'done' : '', done && prevDone ? 'link' : '', i === 6 ? 'today' : ''].join(' ');
+    prevDone = done;
+    return `<span class="week-day ${cls}"><span class="dot"></span>${letters[d.getDay()]}</span>`;
   }).join('');
 }
 
@@ -1443,6 +1450,7 @@ const MAX_INTERVAL_DAYS = 60;   // cap how far reviews can stretch, so even full
 
 function graded(card, correct, latencyMs){
   markStudiedToday();
+  grantScriptCredit(card.script);
   state.totals.reviews++;
   card.reviewsCount++;
   card.lastLatency = latencyMs;
@@ -1743,9 +1751,13 @@ function buildSession(unlimited, scriptMode){
   return { queue:finalQueue, pos:0, correctCount:0, total:finalQueue.length, naturalSliceByScript };
 }
 
+/* A reload (e.g. an accidental pull-down) restarts the same kind of
+   session instead of dropping to Home. Answers are already saved. */
+function rememberSession(info){ try { sessionStorage.setItem('kanaTrainerSession', JSON.stringify(info)); } catch(e){} }
 function startSession(unlimited, scriptMode){
   session = applySessionLimits(buildSession(unlimited, scriptMode));
   session.scriptMode = scriptMode;
+  rememberSession({ kind:'normal', scriptMode, unlimited:!!unlimited });
   Object.entries(session.naturalSliceByScript).forEach(([scriptId, list])=>{
     state.newIntroducedToday[scriptId] += list.length;
   });
@@ -1860,12 +1872,14 @@ function buildLeechSession(scriptMode){
 function startLeechDrill(scriptMode){
   session = applySessionLimits(buildLeechSession(scriptMode));
   session.scriptMode = scriptMode;
+  rememberSession({ kind:'leech', scriptMode });
   setRoute('study');
 }
 
 function startFreeStudy(scriptMode, rowId){
   session = applySessionLimits(buildFreeStudySession(scriptMode, rowId));
   session.scriptMode = scriptMode;
+  rememberSession({ kind:'free', scriptMode, rowId: rowId == null ? null : rowId });
   setRoute('study');
 }
 
@@ -2030,6 +2044,7 @@ function setRoute(r){
   const back = document.getElementById('backBtn');
   if(back) back.hidden = !['stats','reference','settings','stickers'].includes(r);
   if(r === 'home') disarmBack(); else armBack();
+  try { sessionStorage.setItem('kanaTrainerRoute', r); } catch(e){}
   render();
   applyPendingUpdate();
 }
@@ -3066,8 +3081,10 @@ function renderSessionEnd(){
    - Achievement stickers, earned by meeting a goal (checked at the end of
      each real session). Grouped in sets; each has a rarity (a difficulty
      proxy), an unlock hint, and a flavor line (empty until the art exists).
-   - Collection stickers, pulled at random with credits. Studying on a day
-     gives 1 credit (2 on every 7th streak day). Pulls never repeat.
+   - Collection stickers, pulled at random with credits. The first answer of
+     the day in each script gives credits (SCRIPT_CREDITS: hiragana 1,
+     katakana 2, kanji 3), plus 1 on every 7th streak day. A pull costs
+     PULL_COST. Pulls never repeat.
    Art: stickers/<id>.png (transparent cutouts). Until a file exists a
    placeholder tile is shown; locked stickers show the art as a silhouette.
    To add a name or flavor line, fill in the fields below. */
@@ -3159,12 +3176,30 @@ function isCreator(){ try { return localStorage.getItem('kanaTrainerCreator') ==
 function setCreator(on){ try { on ? localStorage.setItem('kanaTrainerCreator','1') : localStorage.removeItem('kanaTrainerCreator'); } catch(e){} }
 
 /* Called when a day's first graded answer is recorded. */
-function grantDailyCredit(){
+/* Credits: the day's first answer in each script earns that script's
+   amount (they stack), and every 7th streak day adds 1. A pull costs
+   PULL_COST. Tuned so a day of all three scripts (6) is about one pull. */
+const SCRIPT_CREDITS = { hiragana:1, katakana:2, kanji:3 };
+const PULL_COST = 5;
+function addCredits(n){
   const s = ensureStickerState();
-  const streak = streakDays();
-  const n = (streak > 0 && streak % 7 === 0) ? 2 : 1;
   s.credits += n;
   if(session && !session.preview) session.creditGain = (session.creditGain || 0) + n;
+}
+/* Called when a day's first graded answer is recorded. */
+function grantDailyCredit(){
+  const streak = streakDays();
+  if(streak > 0 && streak % 7 === 0) addCredits(1);
+}
+
+/* Called on every graded answer; pays once per script per day. */
+function grantScriptCredit(script){
+  const s = ensureStickerState();
+  if(!s.scriptDays || typeof s.scriptDays !== 'object') s.scriptDays = {};
+  const t = todayStr();
+  if(s.scriptDays[script] === t) return;
+  s.scriptDays[script] = t;
+  addCredits(SCRIPT_CREDITS[script] || 1);
 }
 
 /* End of a real session: count it and award every achievement now met. */
@@ -3189,7 +3224,7 @@ function awardAchievements(info){
 
 function pullSticker(){
   const s = ensureStickerState();
-  if(s.credits < 1) return null;
+  if(s.credits < PULL_COST) return null;
   const left = GACHA_STICKERS.filter(st=> !s.earned[st.id]);
   if(!left.length) return null;
   const tiers = RARITY_ORDER.filter(r=> left.some(st=> st.rarity === r));
@@ -3198,7 +3233,7 @@ function pullSticker(){
   for(const r of tiers){ if(roll < GACHA_WEIGHTS[r]){ tier = r; break; } roll -= GACHA_WEIGHTS[r]; }
   const pool = left.filter(st=> st.rarity === tier);
   const st = pool[Math.floor(Math.random() * pool.length)];
-  s.credits -= 1;
+  s.credits -= PULL_COST;
   s.earned[st.id] = Date.now();
   persistState();
   return st;
@@ -3292,7 +3327,7 @@ function renderStickers(){
     body = `
       <div class="st-credits">
         <span>Credits <strong>${s.credits}</strong></span>
-        ${left ? `<button class="start-btn st-pull" id="pullBtn" type="button" ${s.credits < 1 ? 'disabled' : ''}>Pull</button>` : ''}
+        ${left ? `<button class="start-btn st-pull" id="pullBtn" type="button" ${s.credits < PULL_COST ? 'disabled' : ''}>Pull (${PULL_COST})</button>` : ''}
       </div>
       ${section('Collection', GACHA_STICKERS)}`;
   }
@@ -3850,7 +3885,19 @@ applyTheme();
 updateModePill();
 history.replaceState({ kt:'base' }, '');
 document.getElementById('backBtn').onclick = ()=>{ session = null; setRoute('home'); };
-setRoute('home');
+/* After a reload, go back to the screen that was showing. A session that
+   was running restarts (same kind); a preview or a finished one goes Home. */
+(function restoreRoute(){
+  let r = null, info = null;
+  try { r = sessionStorage.getItem('kanaTrainerRoute'); info = JSON.parse(sessionStorage.getItem('kanaTrainerSession') || 'null'); } catch(e){}
+  setRoute('home');
+  if(['stats','reference','settings','stickers'].includes(r)){ setRoute(r); return; }
+  if(r === 'study' && info){
+    if(info.kind === 'normal' && dueCount(info.scriptMode) > 0) startSession(!!info.unlimited, info.scriptMode);
+    else if(info.kind === 'free') startFreeStudy(info.scriptMode, info.rowId);
+    else if(info.kind === 'leech' && leechCount(info.scriptMode) > 0) startLeechDrill(info.scriptMode);
+  }
+})();
 
 if('virtualKeyboard' in navigator){
   try{ navigator.virtualKeyboard.overlaysContent = false; }catch(err){}
