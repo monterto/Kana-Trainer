@@ -1268,7 +1268,7 @@ function sessionBarHtml(){
   const pct = session.uniqueTotal ? Math.round(100*done/session.uniqueTotal) : 0;
   return `
     <div class="session-bar">
-      <span>${done} / ${session.uniqueTotal} done</span>
+      <span>${done} / ${session.uniqueTotal}</span>
       <div class="track"><div class="fill" style="width:${pct}%"></div></div>
       <span>${session.correctCount} correct</span>
       <button class="end-session-btn" id="endSessionBtn" type="button">End</button>
@@ -1894,30 +1894,25 @@ function renderHome(){
   const kanaMethod = state.settings.kanaInputMode.hiragana;
   const welcomeHtml = state.seenWelcome ? '' : `
     <div class="welcome">
-      <h2>Welcome to Kana Trainer</h2>
-      <ul>
-        <li>Each session mixes a few new characters with reviews of ones you've already seen. Short sessions a few times a day work best.</li>
-        <li>New characters are shown to you once, then tested straight away.</li>
-        <li>Cards go both ways: see the romaji and produce the character, or see the character and type its reading.</li>
-        <li>Missed cards come back a few cards later. You can end a session at any time.</li>
-      </ul>
-      <p class="help" style="margin:0 0 6px;">How do you want to answer romaji → kana cards? (You can change this in Settings.)</p>
+      <h2>Welcome</h2>
+      <p class="help" style="margin:0 0 10px;">Short sessions, a few times a day.</p>
       <div class="choice-row">
-        <button data-welcome-method="draw" class="${kanaMethod==='draw'?'active':''}">Draw it, then grade myself</button>
-        <button data-welcome-method="select" class="${kanaMethod==='select'?'active':''}">Tap it in a grid</button>
+        <span class="help" style="align-self:center;margin:0;">Answer by:</span>
+        <button data-welcome-method="draw" class="${kanaMethod==='draw'?'active':''}">Draw</button>
+        <button data-welcome-method="select" class="${kanaMethod==='select'?'active':''}">Tap</button>
       </div>
-      <button class="muted-btn" id="welcomeDoneBtn" style="margin-top:12px;">Got it</button>
+      <button class="muted-btn" id="welcomeDoneBtn" style="margin-top:12px;">OK</button>
     </div>`;
 
   $main.innerHTML = `
     ${welcomeHtml}
     <div class="summary-row">
-      <div class="stat-block"><div class="num">${due}</div><div class="lab">cards due now${homeDirections.length>1?' (each direction counts)':''}</div></div>
-      <div class="stat-block"><div class="num">${learnedChars}/${homeChars.length}</div><div class="lab">characters learned</div></div>
+      <div class="stat-block"><div class="num">${due}</div><div class="lab">due</div></div>
+      <div class="stat-block"><div class="num">${learnedChars}/${homeChars.length}</div><div class="lab">learned</div></div>
     </div>
     <button class="start-btn" id="startBtn" ${primaryDisabled?'disabled':''}>${primaryLabel}</button>
     ${waitBlockHtml}
-    ${scriptMode==='mixed' ? `<p class="help">Mixed mode reviews whatever's already unlocked in Hiragana, Katakana and Kanji — it never introduces new characters. Switch to one of those modes to learn new ones.</p>` : ''}
+    ${scriptMode==='mixed' ? `<p class="help">Review only. No new characters.</p>` : ''}
     ${leeches > 0 ? `<button class="muted-btn leech-btn" id="leechBtn">⚠ Trouble spots (${leeches})</button>` : ''}
     ${introducedCount > 0 ? `
     <div class="free-study-wrap">
@@ -2117,7 +2112,7 @@ function renderCard(){
         <div class="grid" id="grid">
           ${options.map(o=>`<button data-kana="${o.kana}" data-romaji="${o.romaji}">${o.kana}</button>`).join('')}
         </div>
-        <div class="kbd-hint">Keys: arrows move · Enter picks</div>
+        <div class="kbd-hint">Arrows · Enter</div>
       </div>
       <div class="feedback" id="feedback"></div>
     `;
@@ -2209,18 +2204,17 @@ function renderCard(){
     if(info.homophoneChosen){
       text = 'Correct — ' + info.homophoneChosen + ' is also read "' + card.romaji + '"';
     } else if(correct){
-      text = info.override ? 'Counted as correct' : 'Correct';
-      if(info.inexact) text += ' — usually spelled "' + card.romaji + '"';
+      text = 'Correct';
+      if(info.inexact) text += ' · ' + card.romaji;
       /* Only mention the next review when this answer actually moved it.
          Practice on a card that wasn't due yet leaves the schedule alone. */
       else if(card.phase==='review' && card.dueDate !== prevDueDate){
         text += ' — next review in ' + card.interval + ' day' + (card.interval===1?'':'s');
       }
     } else {
-      text = 'Not quite — ' + card.kana + ' is "' + card.romaji + '"' + (card.meaning ? ' (' + card.meaning + ')' : '');
-      if(info.typed) text += '. You typed "' + info.typed + '"';
+      text = card.kana + ' = ' + card.romaji + (card.meaning ? ' (' + card.meaning + ')' : '');
+      if(info.typed) text += ' · you typed ' + info.typed;
     }
-    if(info.cappedOut && !correct) text += ' — this one will come up first next session.';
     fb.textContent = text;
   }
 
@@ -2247,7 +2241,7 @@ function renderCard(){
       const typo = document.createElement('button');
       typo.className = 'typo-btn';
       typo.type = 'button';
-      typo.textContent = 'I typed it right, count it';
+      typo.textContent = 'Count as right';
       typo.onclick = ()=>{
         restoreSnapshot(snapshot);
         const r2 = applyAnswer(true);
@@ -2429,21 +2423,19 @@ function renderSessionEnd(){
   const answeredKeys = Object.keys(session.firstResult);
   const firstTryRight = answeredKeys.filter(k=>session.firstResult[k]).length;
   const pct = answeredKeys.length ? Math.round(100*firstTryRight/answeredKeys.length) : 0;
-  const endedEarly = session.pos < session.queue.length;
   const scriptMode = state.settings.studyScript;
   const moreDue = dueCount(scriptMode);
   const summary = answeredKeys.length
-    ? `${firstTryRight} of ${answeredKeys.length} card${answeredKeys.length===1?'':'s'} right on the first try.`
-    : 'No cards answered this time.';
+    ? `${firstTryRight} / ${answeredKeys.length} first try`
+    : '';
   const retries = session.answers - answeredKeys.length;
   $main.innerHTML = `
     <div class="session-end">
       <div class="num">${answeredKeys.length ? pct + '%' : '—'}</div>
       <p>${summary}</p>
-      ${retries > 0 ? `<p class="help">Plus ${retries} retr${retries===1?'y':'ies'} of missed or still-learning cards.</p>` : ''}
-      ${endedEarly ? `<p class="help">Session ended early. Anything you didn't reach stays due.</p>` : ''}
-      ${session.carriedOver && session.carriedOver.size ? `<p class="help">${session.carriedOver.size} card${session.carriedOver.size===1?'':'s'} still being learned will come up first next session.</p>` : ''}
-      ${moreDue > 0 ? `<button class="start-btn" id="continueBtn" style="max-width:260px;margin:20px auto 0;">Keep studying ${modeLabel(scriptMode)} (${moreDue} more due)</button>` : ''}
+      ${retries > 0 ? `<p class="help">${retries} retr${retries===1?'y':'ies'}</p>` : ''}
+      ${session.carriedOver && session.carriedOver.size ? `<p class="help">${session.carriedOver.size} carried over</p>` : ''}
+      ${moreDue > 0 ? `<button class="start-btn" id="continueBtn" style="max-width:260px;margin:20px auto 0;">Keep studying (${moreDue})</button>` : ''}
       <button class="start-btn" id="doneBtn" style="max-width:260px;margin:${moreDue>0?'12px':'20px'} auto 0;background:transparent;color:var(--ink);border:1px solid var(--paper-line);">Back to overview</button>
     </div>
   `;
@@ -2572,7 +2564,7 @@ function scriptSettingsSectionHtml(scriptId){
   const methodLabel = scriptId === 'kanji' ? 'Romaji → kanji answer method' : 'Romaji → kana answer method';
   return `
     <details class="settings-group" data-group="${scriptId}" ${openSettingsGroups.has(scriptId)?'open':''}>
-    <summary>${def.label}${scriptId===state.settings.studyScript?' (current)':''}</summary>
+    <summary>${def.label}</summary>
     <div class="field">
       <label>New characters introduced per day</label>
       <input type="number" class="script-setting" data-field="newPerDay" data-script="${scriptId}" min="1" max="20" value="${s.newPerDay[scriptId]}">
@@ -2701,7 +2693,7 @@ function renderSettings(){
   let pendingOverridesReset = null;
   resetOverridesBtn.onclick = ()=>{
     if(!pendingOverridesReset){
-      resetOverridesBtn.textContent = 'Tap again to reset every row';
+      resetOverridesBtn.textContent = 'Tap again';
       pendingOverridesReset = setTimeout(()=>{
         pendingOverridesReset = null;
         resetOverridesBtn.textContent = 'Reset all rows to automatic (all scripts)';
@@ -2797,12 +2789,12 @@ document.getElementById('importFile').addEventListener('change', e=>{
            overwriting the current progress the moment a file is picked. */
         if(!msg) return;
         const reviews = (parsed.totals && parsed.totals.reviews) || 0;
-        msg.innerHTML = `This replaces your current progress (${state.totals.reviews} reviews) with the file's (${reviews} reviews).
+        msg.innerHTML = `Replace ${state.totals.reviews} reviews with ${reviews}?
           <span class="io-row" style="margin-top:8px;">
-            <button class="primary" id="confirmImportBtn" type="button">Replace my progress</button>
+            <button class="primary" id="confirmImportBtn" type="button">Replace</button>
             <button id="cancelImportBtn" type="button">Cancel</button>
           </span>`;
-        document.getElementById('cancelImportBtn').onclick = ()=>{ msg.textContent = 'Import cancelled.'; };
+        document.getElementById('cancelImportBtn').onclick = ()=>{ msg.textContent = ''; };
         document.getElementById('confirmImportBtn').onclick = ()=>{
           state = migrateState(parsed);
           rolloverDay();
