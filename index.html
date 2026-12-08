@@ -638,11 +638,24 @@
   th,td{ text-align:left; padding:7px 8px; border-bottom:1px solid var(--paper-line); }
   th{ color:var(--ink-soft); font-weight:600; font-size:12px; }
   td.kn{ font-family:"KanaTrainer JP","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",sans-serif; font-size:17px; }
-  .tag{ font-size:11px; padding:2px 6px; border:1px solid var(--paper-line); }
-  .tag.rev{ color:var(--moss); border-color:var(--moss); }
-  .tag.lrn{ color:var(--indigo); border-color:var(--indigo); }
-  .tag.leech{ color:var(--hanko); border-color:var(--hanko); }
-  .tag.new{ color:var(--ink-soft); }
+  .stats-h{ font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:var(--indigo); margin:22px 0 8px; }
+  .weak-row{ display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; }
+  .weak-row .char-chip{ cursor:pointer; font:inherit; }
+  .weak-row .char-chip .cc-k{ font-size:22px; }
+  .weak-row .char-chip .cc-label{ font-size:11px; }
+  .stats-sort{ display:flex; align-items:center; gap:10px; margin-top:22px; }
+  .stats-sort .help{ margin:0; }
+  .stats-sort .choice-row{ margin:0; }
+  .stats-table{ table-layout:fixed; }
+  .stats-table th:nth-child(1){ width:18%; }
+  .stats-table th:nth-child(2){ width:26%; }
+  .stats-table th:nth-child(3){ width:28%; }
+  .stats-table tbody tr{ cursor:pointer; }
+  .stats-table td.kn{ padding-left:12px; }
+  .stats-table tr.t-learning td.kn{ box-shadow:inset 3px 0 0 var(--indigo); }
+  .stats-table tr.t-young td.kn{ box-shadow:inset 3px 0 0 var(--moss-young); }
+  .stats-table tr.t-mature td.kn{ box-shadow:inset 3px 0 0 var(--moss); }
+  .leech-mark{ color:var(--hanko); }
 
   /* ---------- Settings ---------- */
   .field{ margin-bottom:20px; }
@@ -2830,39 +2843,95 @@ function renderReferenceFor(scriptId){
 }
 
 /* ---------- Stats ---------- */
+/* One row per character (its studied directions combined), grouped by
+   script. Colour edge = weakest direction's progress tier. */
+let statsSort = 'row';
+function statsChars(){
+  const byChar = new Map();
+  Object.values(state.cards).forEach(c=>{
+    if(c.phase === 'new') return;
+    const k = c.script + '|' + c.kana;
+    if(!byChar.has(k)) byChar.set(k, { kana:c.kana, romaji:c.romaji, script:c.script, rowIndex:c.rowIndex, rowId:c.rowId, cards:[] });
+    byChar.get(k).cards.push(c);
+  });
+  return [...byChar.values()].map(ch=>{
+    const reviews = ch.cards.reduce((n,c)=>n+(c.reviewsCount||0),0);
+    const correct = ch.cards.reduce((n,c)=>n+(c.correctCount||0),0);
+    let tier = 'mature';
+    ch.cards.forEach(c=>{ const t = masteryTier(c); if(TIER_RANK[t] < TIER_RANK[tier]) tier = t; });
+    return Object.assign(ch, {
+      acc: reviews ? Math.round(100*correct/reviews) : 0,
+      reviews, tier,
+      leech: ch.cards.some(isLeech),
+      due: Math.min(...ch.cards.map(c=>c.dueDate||0)),
+      order: (SCRIPT_DEFS[ch.script] ? SCRIPT_DEFS[ch.script].rows.findIndex(r=>r.id===ch.rowId) : 0) * 100
+        + (SCRIPT_DEFS[ch.script] ? (SCRIPT_DEFS[ch.script].rows.find(r=>r.id===ch.rowId)||{items:[]}).items.findIndex(it=>it[0]===ch.kana) : 0)
+    });
+  });
+}
+function relDue(ts){
+  const day = d=>{ const x = new Date(d); x.setHours(0,0,0,0); return x.getTime(); };
+  const n = Math.round((day(ts) - day(Date.now())) / 86400000);
+  if(n <= 0) return 'today';
+  if(n === 1) return 'tomorrow';
+  return n + 'd';
+}
+function openInAnswerKey(script, kana){
+  setRoute('reference');
+  renderReferenceFor(script);
+  const cell = document.querySelector(`.ref-cell[data-kana="${kana}"]`);
+  if(cell){ cell.click(); cell.scrollIntoView({ block:'center' }); }
+}
 function renderStats(){
-  const rows = Object.values(state.cards)
-    .filter(c=>c.phase!=='new')
-    .sort((a,b)=> (a.script||'').localeCompare(b.script||'') || a.rowIndex-b.rowIndex || (a.dueDate||0)-(b.dueDate||0));
-
-  const trs = rows.map(c=>{
-    const acc = c.reviewsCount ? Math.round(100*c.correctCount/c.reviewsCount) : 0;
-    const tagClass = c.phase==='review' ? 'rev' : 'lrn';
-    const due = c.phase==='review' ? new Date(c.dueDate).toLocaleDateString() : '—';
-    const scriptLabel = SCRIPT_DEFS[c.script] ? SCRIPT_DEFS[c.script].label : c.script;
-    return `<tr>
-      <td class="kn">${c.kana}</td>
-      <td>${c.romaji}</td>
-      <td>${scriptLabel}</td>
-      <td>${c.direction==='production'?'type':'select'}</td>
-      <td><span class="tag ${tagClass}">${c.phase}</span>${isLeech(c) ? ' <span class="tag leech">⚠ leech</span>' : ''}</td>
-      <td>${acc}%</td>
-      <td>${due}</td>
-    </tr>`;
-  }).join('');
-
+  const chars = statsChars();
   const totalAcc = state.totals.reviews ? Math.round(100*state.totals.correct/state.totals.reviews) : 0;
+
+  const weak = chars.filter(c=>c.leech || c.acc < 100)
+    .sort((a,b)=> (b.leech - a.leech) || (a.acc - b.acc) || (b.reviews - a.reviews))
+    .slice(0,5);
+  const weakHtml = weak.length ? `
+    <h3 class="stats-h">Needs work</h3>
+    <div class="weak-row">${weak.map(c=>`<button class="char-chip ${c.tier}" data-open="${c.script}|${c.kana}"><span class="cc-k">${c.kana}</span><span class="cc-label">${c.acc}%</span></button>`).join('')}</div>` : '';
+
+  const sorters = {
+    row: (a,b)=> a.order - b.order,
+    acc: (a,b)=> (a.acc - b.acc) || (a.order - b.order),
+    due: (a,b)=> (a.due - b.due) || (a.order - b.order)
+  };
+  const groups = ENABLED_SCRIPTS.concat(Object.keys(SCRIPT_DEFS).filter(s=>!ENABLED_SCRIPTS.includes(s)))
+    .map(script=>({ script, list: chars.filter(c=>c.script===script).sort(sorters[statsSort]) }))
+    .filter(g=>g.list.length);
+
+  const tables = groups.map(g=>`
+    <h3 class="stats-h">${SCRIPT_DEFS[g.script] ? SCRIPT_DEFS[g.script].label : g.script}</h3>
+    <table class="stats-table">
+      <thead><tr><th></th><th>Reading</th><th>Accuracy</th><th>Next</th></tr></thead>
+      <tbody>${g.list.map(c=>`<tr class="t-${c.tier}" data-open="${c.script}|${c.kana}">
+        <td class="kn">${c.kana}</td>
+        <td>${c.romaji}</td>
+        <td>${c.acc}%${c.leech ? ' <span class="leech-mark">⚠</span>' : ''}</td>
+        <td>${relDue(c.due)}</td>
+      </tr>`).join('')}</tbody>
+    </table>`).join('');
 
   $main.innerHTML = `
     <div class="summary-row">
       <div class="stat-block"><div class="num">${state.totals.reviews}</div><div class="lab">total reviews</div></div>
       <div class="stat-block"><div class="num">${totalAcc}%</div><div class="lab">overall accuracy</div></div>
     </div>
-    <table>
-      <thead><tr><th>Kana</th><th>Romaji</th><th>Script</th><th>Mode</th><th>Status</th><th>Accuracy</th><th>Next due</th></tr></thead>
-      <tbody>${trs || '<tr><td colspan="7" style="color:var(--ink-soft);padding-top:14px;">No cards studied yet — start a session from the Study tab.</td></tr>'}</tbody>
-    </table>
+    ${chars.length ? `
+      ${weakHtml}
+      <div class="stats-sort"><span class="help">Sort</span>${choiceRow('data-ss', [['row','Row'],['acc','Accuracy'],['due','Due']], statsSort)}</div>
+      ${tables}
+    ` : '<p class="help">Nothing studied yet.</p>'}
   `;
+
+  document.querySelectorAll('[data-ss]').forEach(b=>{
+    b.onclick = ()=>{ statsSort = b.dataset.ss; renderStats(); };
+  });
+  document.querySelectorAll('[data-open]').forEach(el=>{
+    el.onclick = ()=>{ const [s,k] = el.dataset.open.split('|'); openInAnswerKey(s,k); };
+  });
 }
 
 /* ---------- Settings ----------
