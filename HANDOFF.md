@@ -72,7 +72,7 @@ Search for these names. The sections are marked with `/* ---------- X ----------
   - The header also has a ← button on Stats, Answer key, Settings and Stickers, for iOS, which has no system back.
 - **Reload:** pull-to-refresh is off (`overscroll-behavior-y: none`). `setRoute` saves the route and `rememberSession()` saves the session kind in sessionStorage; `restoreRoute()` at init reopens that screen or restarts the same kind of session. A preview or a finished session goes Home.
 - **Home:**
-  - The stats line, then one card with three tiles (day streak, due, learned) over the last 7 days as full-width dots (`streakDays()`, `weekDotsHtml()`; consecutive study days are linked), Start, and Free study.
+  - One card with three tiles (day streak, due, learned) over the last 7 days as full-width dots (`streakDays()`, `weekDotsHtml()`; consecutive study days are linked), Start, and Free study.
   - Row progress (`rowProgressHtml`) shows the started rows plus the next locked row with "N more to unlock". The rest sit behind "Show all rows".
 - **End screen:** "Perfect" or a green score at 90% or above, milestone pills (`milestonesBetween`), the streak, "Unlocked", "Learned", "New sticker" and "+1 credit".
 
