@@ -460,6 +460,19 @@
     background:var(--indigo); color:#F7F3E8; border:none; cursor:pointer;
   border-radius:var(--radius);}
   .submit-btn:disabled{ background:var(--paper-line); color:var(--ink-soft); }
+  /* Typing on a phone: the on-screen keyboard takes over half the screen,
+     so pack the prompt, input and Check into the top part that stays visible. */
+  body.typing header{ display:none; }
+  body.typing main{ padding:8px 12px 24px; }
+  body.typing .session-bar{ margin-bottom:6px; }
+  body.typing .card-inner{ padding:12px 16px 14px; }
+  body.typing .prompt-label{ margin-bottom:4px; }
+  body.typing .prompt-kana{ font-size:56px; }
+  body.typing .answer-area{ margin-top:10px; display:flex; gap:8px; justify-content:center; }
+  body.typing .romaji-input{ flex:1; min-width:0; max-width:240px; font-size:20px; padding:8px 12px; }
+  body.typing .submit-row{ margin-top:0; }
+  body.typing .submit-btn{ height:100%; padding:0 18px; }
+  body.typing .feedback{ margin-top:8px; }
 
   .grid{
     display:grid;
@@ -1785,6 +1798,15 @@ document.addEventListener('keydown', (e)=>{
 function setRoute(r){
   route = r;
   keyHandler = null;
+  document.body.classList.remove('typing');
+  if(window.visualViewport && !visualViewport.__typingHooked){
+    /* iOS lays the keyboard over the page and scrolls it; keep the compact
+       typing layout pinned to the top so the prompt stays in view. */
+    visualViewport.__typingHooked = true;
+    visualViewport.addEventListener('resize', ()=>{
+      if(document.body.classList.contains('typing')) window.scrollTo(0,0);
+    });
+  }
   document.querySelectorAll('.menu-panel button[data-route]').forEach(b=>{
     const isActive = b.dataset.route === r || (b.dataset.route==='home' && (r==='study' || r==='end'));
     b.classList.toggle('active', isActive);
@@ -2208,6 +2230,7 @@ function needsIntro(card){
 let introAcknowledgedKey = null;
 
 function renderIntroScreen(card, cardKeyStr){
+  document.body.classList.remove('typing');
   const isReintro = card.reviewsCount > 0;
   $main.innerHTML = `
     ${sessionBarHtml()}
@@ -2311,6 +2334,8 @@ function renderCard(){
     `;
   }
 
+  const touchTyping = card.direction === 'production' && matchMedia('(hover:none)').matches;
+  document.body.classList.toggle('typing', touchTyping);
   $main.innerHTML = `
     ${sessionBarHtml()}
     <div class="card"><div class="card-inner">${body}</div></div>
@@ -2456,9 +2481,10 @@ function renderCard(){
   if(card.direction === 'production'){
     const input = document.getElementById('romajiInput');
     const submitBtn = document.getElementById('submitBtn');
+    if(touchTyping) window.scrollTo(0,0);
     input.focus();
     input.addEventListener('focus', ()=>{
-      setTimeout(()=> input.scrollIntoView({ block:'center', behavior:'smooth' }), 250);
+      setTimeout(()=> touchTyping ? window.scrollTo(0,0) : input.scrollIntoView({ block:'center', behavior:'smooth' }), 250);
     });
     function submit(){
       const raw = input.value.trim();
