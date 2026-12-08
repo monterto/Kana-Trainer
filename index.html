@@ -454,7 +454,7 @@
   .draw-tools button:hover{ color:var(--ink); border-color:var(--indigo); }
   .draw-pair{ display:flex; gap:12px; justify-content:center; align-items:flex-start; }
   .draw-slot{ display:flex; flex-direction:column; align-items:center; }
-  .answer-slot, .answer-reading{ display:none; }
+  .answer-slot{ display:none; }
   .answer-box{
     width:140px; height:140px; display:flex; align-items:center; justify-content:center;
     background:var(--card); border:1px solid var(--moss); border-radius:var(--radius-sm);
@@ -463,16 +463,9 @@
   .draw-wrap.revealed canvas.draw-canvas{ width:140px; height:140px; cursor:default; }
   .draw-wrap.revealed .answer-slot{ display:flex; }
   .draw-wrap.revealed .draw-tools{ display:none; }
-  .draw-wrap.revealed .answer-reading{ display:block; }
-  .answer-reading{ margin-top:12px; }
   /* Same height before and after reveal, so the thumb zone below never
      moves: Reveal and Wrong/Right sit in exactly the same spot. */
   #drawWrap{ min-height:272px; }
-  .speak-btn{
-    font-size:20px; vertical-align:middle; margin-left:6px; padding:4px 12px;
-    background:transparent; border:1px solid var(--paper-line); border-radius:var(--radius-pill);
-    color:var(--ink); cursor:pointer;
-  }
   .thumb-zone{ display:flex; gap:12px; margin-top:22px; height:120px; }
   .thumb-zone button{ flex:1; border:none; border-radius:var(--radius-lg); font-size:19px; font-weight:700; cursor:pointer; }
   .reveal-big{ background:var(--indigo); color:#F7F3E8; }
@@ -2091,7 +2084,6 @@ function renderCard(){
           </div>
         </div>
         <div class="draw-tools"><button id="clearBtn" type="button">Clear</button></div>
-        ${('speechSynthesis' in window) ? '<div class="answer-reading"><button class="speak-btn" id="speakBtn" type="button" aria-label="Play">🔊</button></div>' : ''}
       </div>
       <div class="thumb-zone">
         <button class="reveal-big" id="revealBtn" type="button">Reveal</button>
@@ -2331,22 +2323,12 @@ function renderCard(){
     document.getElementById('clearBtn').onclick = ()=>{ ctx.clearRect(0,0,SIZE,SIZE); drawGuides(); };
 
     /* Reveal swaps the page in place: the drawing shrinks to the left, the
-       correct character appears beside it with its reading, and the
+       correct character appears beside it, and the
        Reveal button in the thumb zone becomes Wrong / Right. Grading goes
        straight to the next card, with no Continue step. */
     const wrap = document.getElementById('drawWrap');
     const revealBtn = document.getElementById('revealBtn');
     const zone = document.querySelector('.thumb-zone');
-    function speak(){
-      try{
-        speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(card.kana);
-        u.lang = 'ja-JP';
-        speechSynthesis.speak(u);
-      }catch(err){}
-    }
-    const speakBtn = document.getElementById('speakBtn');
-    if(speakBtn) speakBtn.onclick = speak;
     function reveal(){
       if(wrap.classList.contains('revealed')) return;
       drawing = false;
