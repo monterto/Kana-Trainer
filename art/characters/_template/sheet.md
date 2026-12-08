@@ -32,11 +32,17 @@ Sample the hex codes from the approved turnaround. Prompts and checks use these 
 | Eye spacing | (for example one eye width apart) |
 | Line weight at 512² | |
 
-## Fixed traits (must appear in every image)
+## Locked identity (every image, every outfit)
+
+Face, hair, eyes, any signature accessory, proportions.
 
 1.
 2.
 3.
+
+## Default outfit (when the scene doesn't ask for another)
+
+-
 
 ## Never
 
@@ -47,10 +53,10 @@ Defaults. A scene slot can override any of these on purpose; note the override i
 
 ## Master prompt
 
-Copied word for word every time. Only `{SCENE}` changes. Add the style suffix from `art/style.md` at the end.
+Copied word for word every time. Only `{OUTFIT}` and `{SCENE}` change. Add the style suffix from `art/style.md` at the end.
 
 ```
-(master prompt, with {SCENE} where the pose/expression/props go)
+(master prompt, with {OUTFIT} for the outfit and {SCENE} for pose, expression and props)
 ```
 
 Negative prompt (if the tool has one):
@@ -68,7 +74,8 @@ Negative prompt (if the tool has one):
 
 ## Approval checklist
 
-- [ ] Every fixed trait is there
+- [ ] Every locked identity trait is there
+- [ ] The outfit is the default, or what the scene asked for
 - [ ] Nothing from the never lists (this sheet and `art/style.md`), except overrides the scene asked for and the log notes
 - [ ] Colors match the palette next to the turnaround
 - [ ] Proportions match the turnaround

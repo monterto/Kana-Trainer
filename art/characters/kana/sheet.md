@@ -35,14 +35,20 @@ Proposed values. Re-sample them from the approved turnaround and update. Prompts
 | Eye spacing | one eye width apart |
 | Line weight at 512² | |
 
-## Fixed traits (must appear in every image)
+## Locked identity (every image, every outfit)
 
-1. Shoulder-length ink-navy hair, straight, with side-swept bangs parted on **her left**
-2. A hairpin that is a tiny copy of the app icon: a navy rounded square with a cream **仮**, on **her right** side, above the ear (see `icon-512.png`)
-3. Amber eyes
-4. Loose cream knit cardigan, worn open, over a plain white crew-neck top
-5. Indigo high-waisted A-line midi skirt
-6. Red canvas sneakers with white soles
+1. Her face: amber eyes, same face shape and features as the turnaround
+2. Shoulder-length ink-navy hair, straight, with side-swept bangs parted on **her left**
+3. The hairpin, her one constant accessory: a tiny copy of the app icon, a navy rounded square with a cream **仮**, on **her right** side, above the ear (see `icon-512.png`). It stays even with a hat, yukata or costume.
+4. Proportions and art style (above and in `art/style.md`)
+
+## Default outfit (when the scene doesn't ask for another)
+
+- Loose cream knit cardigan, worn open, over a plain white crew-neck top
+- Indigo high-waisted A-line midi skirt
+- Red canvas sneakers with white soles
+
+A sticker can swap the outfit (yukata, winter coat, sportswear…) through the `{OUTFIT}` slot. Swapped outfits should still suit a woman in her 20s and, where it fits, keep a touch of indigo or hanko red.
 
 ## Never
 
@@ -55,16 +61,22 @@ Defaults. A scene slot can override any of these on purpose (for example a ponyt
 
 ## Master prompt
 
-Copied word for word every time. Only `{SCENE}` changes. Add the style suffix from `art/style.md` at the end.
+Copied word for word every time. Only `{OUTFIT}` and `{SCENE}` change; `{OUTFIT}` is the default outfit line below unless the sticker calls for another. Add the style suffix from `art/style.md` at the end.
 
 ```
 Kana, an original anime woman in her early twenties, university student, slim, full-body proportions (1:6.5 head-to-body).
 Shoulder-length straight ink-navy hair (#2B3347) with side-swept bangs parted on her left.
 Amber eyes (#C8873A). Small hairpin on the right side of her head, above the ear: a navy (#1F3A4D) rounded square with a cream (#E9E4D8) kanji 仮, like a tiny app icon.
-Casual university-student look: loose cream knit cardigan (#F3EBDD) worn open over a plain white crew-neck top, indigo high-waisted A-line midi skirt (#3E5A7E), red canvas sneakers (#D9584A) with white soles.
+Outfit: {OUTFIT}
 Dark plum line art (#2A2430), flat cel shading with one shadow tone per color.
 {SCENE}
-Match the attached reference images exactly, unless the scene above says otherwise.
+Keep her face, hair and hairpin exactly as in the attached reference images. Everything else follows the outfit and scene above.
+```
+
+Default `{OUTFIT}`:
+
+```
+casual university-student look: loose cream knit cardigan (#F3EBDD) worn open over a plain white crew-neck top, indigo high-waisted A-line midi skirt (#3E5A7E), red canvas sneakers (#D9584A) with white soles.
 ```
 
 Negative prompt (if the tool has one):
@@ -75,7 +87,7 @@ school uniform, ribbon tie, neck scarf, glasses, earrings, ponytail, long hair, 
 
 ## Turnaround prompt (makes ref/turnaround.png)
 
-Attach `icon-512.png` so the pin matches. Paste the master prompt with this as `{SCENE}`:
+Attach `icon-512.png` so the pin matches. Paste the master prompt with the default outfit and this as `{SCENE}`:
 
 ```
 Character turnaround sheet on a flat light gray background: four full-body views side by side at the same scale, front, three-quarter, side profile and back. Neutral standing pose, arms relaxed, calm smile. The same outfit and hair in every view. The hairpin is on her right side in every view where it's visible. No text, no labels.
@@ -93,7 +105,8 @@ Make several, pick the best, fix details by editing, and repeat until M approves
 
 ## Approval checklist
 
-- [ ] Every fixed trait is there
+- [ ] Every locked identity trait is there, hairpin on her right
+- [ ] The outfit is the default, or what the scene asked for
 - [ ] Nothing from the never lists (this sheet and `art/style.md`), except overrides the scene asked for and the log notes
 - [ ] Colors match the palette next to the turnaround
 - [ ] Proportions match the turnaround
@@ -106,3 +119,4 @@ Make several, pick the best, fix details by editing, and repeat until M approves
 |---|---|---|
 | v0 | 2026-12-08 | Draft: name picked by M, rest proposed. M: pin is the app icon's 仮, no prop, never list is overridable |
 | v0 | 2026-12-08 | M: age 20–25, university-student look (no uniform, no scarf) |
+| v0 | 2026-12-08 | M: split into locked identity + swappable default outfit |
