@@ -104,6 +104,46 @@
     white-space:nowrap;
   }
   h1 .kana-mark{ color:var(--indigo); }
+  .title-wrap{ display:flex; align-items:center; gap:8px; min-width:0; }
+  @media (max-width:430px){
+    header{ padding-left:14px; padding-right:14px; }
+    h1{ font-size:18px; letter-spacing:0; }
+    .title-row{ gap:8px; }
+    .mode-pill{ padding:6px 10px; font-size:14px; gap:4px; }
+    .menu-btn{ padding:7px 10px; }
+    .info-btn{ width:30px; height:30px; font-size:15px; }
+  }
+  .info-btn{
+    flex-shrink:0; width:34px; height:34px; border-radius:50%;
+    background:transparent; border:1px solid var(--paper-line); color:var(--ink-soft);
+    font-size:17px; line-height:1; cursor:pointer;
+  }
+  .info-btn:hover{ color:var(--ink); border-color:var(--indigo); }
+  .sheet-backdrop{
+    position:fixed; inset:0; z-index:50; background:rgba(0,0,0,0.5);
+    display:flex; align-items:flex-end; justify-content:center;
+  }
+  .sheet-backdrop[hidden]{ display:none; }
+  .sheet{
+    width:100%; max-width:520px; background:var(--card); color:var(--ink);
+    border:1px solid var(--paper-line); border-radius:var(--radius-lg) var(--radius-lg) 0 0;
+    padding:22px 22px calc(22px + env(safe-area-inset-bottom));
+  }
+  @media (min-width:600px){
+    .sheet-backdrop{ align-items:center; }
+    .sheet{ border-radius:var(--radius-lg); }
+  }
+  .sheet h2{ font-size:20px; margin:0 0 10px; }
+  .sheet ul{ margin:0 0 18px; padding-left:18px; color:var(--ink-soft); font-size:15px; line-height:1.7; }
+  .setting-line{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; flex-wrap:wrap; }
+  .setting-line > span{ font-size:14px; }
+  .default-note{ font-size:12.5px; color:var(--ink-soft); margin-top:8px; display:flex; align-items:center; gap:8px; }
+  .reset-one{
+    padding:4px 10px; font-size:12.5px; background:transparent; color:var(--indigo);
+    border:1px solid var(--paper-line); border-radius:var(--radius-sm); cursor:pointer;
+  }
+  h4.adv-script{ font-size:14px; margin:22px 0 10px; color:var(--ink); }
+  .adv-actions{ display:flex; flex-direction:column; gap:10px; }
   .mode-switcher{ position:relative; flex-shrink:0; }
   .mode-pill{
     display:flex;
@@ -607,7 +647,10 @@
 
 <header>
   <div class="title-row">
-    <h1><span class="jp kana-mark">仮</span> Kana Trainer</h1>
+    <div class="title-wrap">
+      <h1><span class="jp kana-mark">仮</span> Kana Trainer</h1>
+      <button class="info-btn" id="infoBtn" type="button" aria-label="How it works" aria-haspopup="dialog">ⓘ</button>
+    </div>
     <div class="mode-switcher">
       <button class="mode-pill" id="modePillBtn" aria-haspopup="true" aria-expanded="false">
         <span id="modePillLabel">Hiragana</span><span class="mode-caret">⌄</span>
@@ -630,6 +673,21 @@
 </header>
 
 <main id="main"></main>
+
+<div class="sheet-backdrop" id="infoSheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
+    <h2 id="infoTitle">How it works</h2>
+    <ul>
+      <li>Learn kana and kanji with spaced repetition.</li>
+      <li>Tap Start. New characters are shown once, then tested.</li>
+      <li>Draw cards: draw, Reveal, then Right or Wrong.</li>
+      <li>Missed cards come back. Short sessions work best.</li>
+      <li>Rows unlock as you learn them.</li>
+      <li>Basic settings cover most needs. Advanced changes pacing.</li>
+    </ul>
+    <button class="start-btn" id="infoCloseBtn" type="button">Close</button>
+  </div>
+</div>
 
 <input type="file" id="importFile" accept="application/json">
 
@@ -1708,6 +1766,16 @@ document.addEventListener('click', (e)=>{
   if(!menuPanel.hidden && !menuPanel.contains(e.target) && e.target !== menuBtn) closeMenu();
 });
 
+/* ---------- Info sheet ---------- */
+const infoBtn = document.getElementById('infoBtn');
+const infoSheet = document.getElementById('infoSheet');
+function openInfo(){ closeMenu(); closeModePanel(); infoSheet.hidden = false; document.getElementById('infoCloseBtn').focus(); }
+function closeInfo(){ infoSheet.hidden = true; infoBtn.focus(); }
+infoBtn.onclick = openInfo;
+document.getElementById('infoCloseBtn').onclick = closeInfo;
+infoSheet.addEventListener('click', e=>{ if(e.target === infoSheet) closeInfo(); });
+document.addEventListener('keydown', e=>{ if(e.key === 'Escape' && !infoSheet.hidden) closeInfo(); });
+
 /* ---------- Header mode switcher ---------- */
 const modePillBtn = document.getElementById('modePillBtn');
 const modePanel = document.getElementById('modePanel');
@@ -2523,117 +2591,112 @@ function renderStats(){
   `;
 }
 
-/* ---------- Settings ---------- */
-function scriptSettingsSectionHtml(scriptId){
-  const s = state.settings;
-  const def = SCRIPT_DEFS[scriptId];
-  const youonKey = scriptId === 'hiragana' ? 'includeYouonHiragana' : 'includeYouonKatakana';
-  const toggleField = scriptId === 'kanji'
-    ? `<div class="field">
-        <label>Travel &amp; Signage words (危険, 禁止, etc. — mostly N4, but common on real signs)</label>
-        <div class="choice-row">
-          <button data-travel="off" class="${!s.includeTravelKanji?'active':''}">Off</button>
-          <button data-travel="on" class="${s.includeTravelKanji?'active':''}">Include, after base rows</button>
-        </div>
-      </div>`
-    : `<div class="field">
-        <label>Youon combinations (きゃ, しゅ, etc.)</label>
-        <div class="choice-row">
-          <button data-yo="off" data-yo-script="${scriptId}" class="${!s[youonKey]?'active':''}">Off</button>
-          <button data-yo="on" data-yo-script="${scriptId}" class="${s[youonKey]?'active':''}">Include, after base rows</button>
-        </div>
-      </div>`;
-  const methodLabel = scriptId === 'kanji' ? 'Romaji → kanji answer method' : 'Romaji → kana answer method';
-  return `
-    <details class="settings-group" data-group="${scriptId}" ${openSettingsGroups.has(scriptId)?'open':''}>
-    <summary>${def.label}</summary>
-    <div class="field">
-      <label>New characters introduced per day</label>
-      <input type="number" class="script-setting" data-field="newPerDay" data-script="${scriptId}" min="1" max="20" value="${s.newPerDay[scriptId]}">
-    </div>
-    <div class="field">
-      <label>Maximum cards per session</label>
-      <input type="number" class="script-setting" data-field="reviewCap" data-script="${scriptId}" min="5" max="200" value="${s.reviewCap[scriptId]}">
-    </div>
-    <div class="field">
-      <label>${methodLabel}</label>
-      <div class="choice-row">
-        <button data-ki="draw" data-ki-script="${scriptId}" class="${s.kanaInputMode[scriptId]==='draw'?'active':''}">Draw from memory (self-graded)</button>
-        <button data-ki="select" data-ki-script="${scriptId}" class="${s.kanaInputMode[scriptId]==='select'?'active':''}">Tap from grid</button>
-      </div>
-    </div>
-    ${toggleField}
-    <div class="field">
-      <label>Unlock rows manually</label>
-      <div class="choice-row" id="unlockRow-${scriptId}"></div>
-    </div>
-    </details>
-  `;
+/* ---------- Settings ----------
+   Basic: what most people change (theme, how to answer, extra rows).
+   Advanced: learning-behaviour tweaks, collapsed behind a lock. Each
+   advanced setting that differs from its default shows the default and
+   a Reset button, and "Restore defaults" resets them all at once. */
+let advancedOpen = false;
+const ADV_LABELS = {
+  directionMode: { both:'Both', recognition:'Romaji → kana', production:'Kana → romaji' },
+  gridScope: { unlocked:'Unlocked', all:'All' }
+};
+
+function defaultNote(changed, defaultText, resetAttr){
+  return changed
+    ? `<div class="default-note">Default: ${defaultText} <button class="reset-one" type="button" ${resetAttr}>Reset</button></div>`
+    : '';
 }
 
-/* Settings used to be one long page with all three scripts' sections
-   spelled out. Each script is now a collapsible group, the current
-   script listed first and open. Which groups are open is remembered
-   here, because every settings change re-renders the page. */
-let openSettingsGroups = null;
-let openSettingsFor = null;
-function settingsScriptOrder(){
-  const cur = state.settings.studyScript;
-  if(openSettingsFor !== cur){
-    openSettingsFor = cur;
-    openSettingsGroups = new Set(cur === 'mixed' ? ENABLED_SCRIPTS : [cur]);
-  }
-  return cur === 'mixed' ? ENABLED_SCRIPTS.slice() : [cur].concat(ENABLED_SCRIPTS.filter(s=>s!==cur));
+function choiceRow(attr, options, current, extra){
+  return `<div class="choice-row">${options.map(([v,label])=>
+    `<button ${attr}="${v}" ${extra||''} class="${current===v?'active':''}">${label}</button>`).join('')}</div>`;
+}
+
+function advancedScriptHtml(scriptId){
+  const s = state.settings;
+  const def = SCRIPT_DEFS[scriptId];
+  const dNew = DEFAULT_SETTINGS.newPerDay[scriptId];
+  const dCap = DEFAULT_SETTINGS.reviewCap[scriptId];
+  const overrides = (state.rowOverrides && state.rowOverrides[scriptId]) || {};
+  const rowsChanged = Object.keys(overrides).length > 0;
+  return `
+    <h4 class="adv-script">${def.label}</h4>
+    <div class="field">
+      <label>New per day</label>
+      <input type="number" class="script-setting" data-field="newPerDay" data-script="${scriptId}" min="1" max="20" value="${s.newPerDay[scriptId]}">
+      ${defaultNote(s.newPerDay[scriptId] !== dNew, dNew, `data-reset-num="newPerDay" data-script="${scriptId}"`)}
+    </div>
+    <div class="field">
+      <label>Cards per session</label>
+      <input type="number" class="script-setting" data-field="reviewCap" data-script="${scriptId}" min="5" max="200" value="${s.reviewCap[scriptId]}">
+      ${defaultNote(s.reviewCap[scriptId] !== dCap, dCap, `data-reset-num="reviewCap" data-script="${scriptId}"`)}
+    </div>
+    <div class="field">
+      <label>Unlock rows</label>
+      <div class="choice-row" id="unlockRow-${scriptId}"></div>
+      ${rowsChanged ? `<div class="default-note"><button class="reset-one" type="button" data-reset-rows="${scriptId}">Reset</button></div>` : ''}
+    </div>
+  `;
 }
 
 function renderSettings(){
   persistState();
   const s = state.settings;
+  const d = DEFAULT_SETTINGS;
+  const onOff = [['off','Off'],['on','On']];
   $main.innerHTML = `
-    <h3 class="settings-section" style="margin-top:0;">General</h3>
+    <h3 class="settings-section" style="margin-top:0;">Basic</h3>
+    <div class="field">
+      <label>Theme</label>
+      ${choiceRow('data-th', [['dark','Dark'],['light','Light']], s.theme==='light'?'light':'dark')}
+    </div>
+    <div class="field">
+      <label>Answer by</label>
+      ${ENABLED_SCRIPTS.map(id=>`
+        <div class="setting-line"><span>${SCRIPT_DEFS[id].label}</span>
+          ${choiceRow('data-ki', [['draw','Draw'],['select','Tap']], s.kanaInputMode[id], `data-ki-script="${id}"`)}
+        </div>`).join('')}
+    </div>
+    <div class="field">
+      <label>Extra rows</label>
+      <div class="setting-line"><span>Youon (Hiragana)</span>${choiceRow('data-yo', onOff, s.includeYouonHiragana?'on':'off', 'data-yo-script="hiragana"')}</div>
+      <div class="setting-line"><span>Youon (Katakana)</span>${choiceRow('data-yo', onOff, s.includeYouonKatakana?'on':'off', 'data-yo-script="katakana"')}</div>
+      <div class="setting-line"><span>Travel kanji</span>${choiceRow('data-travel', onOff, s.includeTravelKanji?'on':'off')}</div>
+    </div>
     ${deferredInstallPrompt ? `
     <div class="field">
-      <label>Install</label>
-      <button class="start-btn" id="installBtn" style="max-width:260px;">Install Kana Trainer</button>
+      <button class="start-btn" id="installBtn" style="max-width:260px;">Install app</button>
     </div>` : ''}
-    <div class="field">
-      <label>Appearance</label>
-      <div class="choice-row">
-        <button data-th="dark" class="${s.theme!=='light'?'active':''}">Dark</button>
-        <button data-th="light" class="${s.theme==='light'?'active':''}">Light</button>
-      </div>
-    </div>
-    <div class="field">
-      <label>Card direction (applies to every script)</label>
-      <div class="choice-row">
-        <button data-v="both" class="${s.directionMode==='both'?'active':''}">Both</button>
-        <button data-v="recognition" class="${s.directionMode==='recognition'?'active':''}">Romaji → character only</button>
-        <button data-v="production" class="${s.directionMode==='production'?'active':''}">Character → romaji only</button>
-      </div>
-    </div>
-    <div class="field">
-      <label>Tap-grid pool (applies to every script)</label>
-      <div class="choice-row">
-        <button data-gs="unlocked" class="${s.gridScope!=='all'?'active':''}">Unlocked characters only</button>
-        <button data-gs="all" class="${s.gridScope==='all'?'active':''}">All characters in that script</button>
-      </div>
-    </div>
-
-    ${settingsScriptOrder().map(scriptSettingsSectionHtml).join('')}
 
     <h3 class="settings-section">Progress</h3>
     <div class="field">
-      <button class="muted-btn" id="resetOverridesBtn">Reset all rows to automatic (all scripts)</button>
-    </div>
-    <div class="field">
-      <label>Progress file</label>
       <div class="io-row">
-        <button class="primary" id="exportBtn">Export progress (.json)</button>
-        <button id="importBtn">Import progress</button>
-        <button id="resetBtn" style="border-color:var(--hanko);color:var(--hanko);">Reset all progress</button>
+        <button class="primary" id="exportBtn">Export</button>
+        <button id="importBtn">Import</button>
+        <button id="resetBtn" style="border-color:var(--hanko);color:var(--hanko);">Reset progress</button>
       </div>
       <p class="help" id="ioMsg" style="min-height:18px;"></p>
     </div>
+
+    <details class="settings-group advanced" id="advancedGroup" ${advancedOpen?'open':''}>
+      <summary>🔒 Advanced</summary>
+      <div class="field">
+        <label>Card direction</label>
+        ${choiceRow('data-v', [['both',ADV_LABELS.directionMode.both],['recognition',ADV_LABELS.directionMode.recognition],['production',ADV_LABELS.directionMode.production]], s.directionMode)}
+        ${defaultNote(s.directionMode !== d.directionMode, ADV_LABELS.directionMode[d.directionMode], 'data-reset-key="directionMode"')}
+      </div>
+      <div class="field">
+        <label>Tap grid</label>
+        ${choiceRow('data-gs', [['unlocked',ADV_LABELS.gridScope.unlocked],['all',ADV_LABELS.gridScope.all]], s.gridScope==='all'?'all':'unlocked')}
+        ${defaultNote(s.gridScope !== d.gridScope, ADV_LABELS.gridScope[d.gridScope], 'data-reset-key="gridScope"')}
+      </div>
+      ${ENABLED_SCRIPTS.map(advancedScriptHtml).join('')}
+      <div class="field adv-actions">
+        <button class="muted-btn" id="resetOverridesBtn">Reset rows</button>
+        <button class="muted-btn" id="restoreDefaultsBtn">Restore defaults</button>
+      </div>
+    </details>
   `;
 
   function wireUnlockList(scriptId){
@@ -2662,43 +2725,57 @@ function renderSettings(){
   }
   ENABLED_SCRIPTS.forEach(wireUnlockList);
 
-  document.querySelectorAll('details.settings-group').forEach(d=>{
-    d.addEventListener('toggle', ()=>{
-      if(d.open) openSettingsGroups.add(d.dataset.group);
-      else openSettingsGroups.delete(d.dataset.group);
-    });
-  });
+  document.getElementById('advancedGroup').addEventListener('toggle', e=>{ advancedOpen = e.target.open; });
 
-  /* Wipes every manual lock/unlock at once, so it now needs a second tap,
-     like "Reset all progress". */
-  const resetOverridesBtn = document.getElementById('resetOverridesBtn');
-  let pendingOverridesReset = null;
-  resetOverridesBtn.onclick = ()=>{
-    if(!pendingOverridesReset){
-      resetOverridesBtn.textContent = 'Tap again';
-      pendingOverridesReset = setTimeout(()=>{
-        pendingOverridesReset = null;
-        resetOverridesBtn.textContent = 'Reset all rows to automatic (all scripts)';
-      }, 4000);
-      return;
-    }
-    clearTimeout(pendingOverridesReset);
-    pendingOverridesReset = null;
+  /* Two-tap confirm for anything that wipes several settings at once. */
+  function confirmTap(btn, idleLabel, action){
+    let pending = null;
+    btn.onclick = ()=>{
+      if(!pending){
+        btn.textContent = 'Tap again';
+        pending = setTimeout(()=>{ pending = null; btn.textContent = idleLabel; }, 4000);
+        return;
+      }
+      clearTimeout(pending);
+      pending = null;
+      action();
+    };
+  }
+  confirmTap(document.getElementById('resetOverridesBtn'), 'Reset rows', ()=>{
     state.rowOverrides = { hiragana:{}, katakana:{}, kanji:{} };
     renderSettings();
-  };
+  });
+  confirmTap(document.getElementById('restoreDefaultsBtn'), 'Restore defaults', ()=>{
+    s.directionMode = d.directionMode;
+    s.gridScope = d.gridScope;
+    s.newPerDay = Object.assign({}, d.newPerDay);
+    s.reviewCap = Object.assign({}, d.reviewCap);
+    state.rowOverrides = { hiragana:{}, katakana:{}, kanji:{} };
+    renderSettings();
+  });
+
+  document.querySelectorAll('[data-reset-key]').forEach(b=> b.onclick = ()=>{
+    s[b.dataset.resetKey] = d[b.dataset.resetKey];
+    renderSettings();
+  });
+  document.querySelectorAll('[data-reset-num]').forEach(b=> b.onclick = ()=>{
+    s[b.dataset.resetNum][b.dataset.script] = d[b.dataset.resetNum][b.dataset.script];
+    renderSettings();
+  });
+  document.querySelectorAll('[data-reset-rows]').forEach(b=> b.onclick = ()=>{
+    state.rowOverrides[b.dataset.resetRows] = {};
+    renderSettings();
+  });
 
   /* Clamp to the input's own min/max and write the saved value back into
-     the box — previously typing 2 saved 5 but the box kept showing 2, and
-     the max (20 / 200) wasn't enforced at all. */
+     the box. Re-render so the Default / Reset note appears or goes. */
   document.querySelectorAll('.script-setting[data-field="newPerDay"], .script-setting[data-field="reviewCap"]').forEach(inp=>{
     inp.onchange = ()=>{
       const min = Number(inp.min), max = Number(inp.max);
       const n = parseInt(inp.value, 10);
       const val = Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : min;
       s[inp.dataset.field][inp.dataset.script] = val;
-      inp.value = val;
-      persistState();
+      renderSettings();
     };
   });
   document.querySelectorAll('[data-v]').forEach(b=> b.onclick = ()=>{ s.directionMode = b.dataset.v; renderSettings(); });
@@ -2723,27 +2800,13 @@ function renderSettings(){
   document.getElementById('exportBtn').onclick = exportProgress;
   document.getElementById('importBtn').onclick = ()=> document.getElementById('importFile').click();
 
-  let pendingReset = false;
-  let pendingResetTimer = null;
-  document.getElementById('resetBtn').onclick = ()=>{
-    const rBtn = document.getElementById('resetBtn');
-    if(!pendingReset){
-      pendingReset = true;
-      rBtn.textContent = 'Tap again to confirm';
-      pendingResetTimer = setTimeout(()=>{
-        pendingReset = false;
-        rBtn.textContent = 'Reset all progress';
-      }, 4000);
-      return;
-    }
-    clearTimeout(pendingResetTimer);
-    pendingReset = false;
+  confirmTap(document.getElementById('resetBtn'), 'Reset progress', ()=>{
     state = freshState();
     try{ localStorage.removeItem(STORAGE_KEY); }catch(err){}
     applyTheme();
     updateModePill();
     renderSettings();
-  };
+  });
 }
 
 function exportProgress(){
