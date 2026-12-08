@@ -142,6 +142,7 @@
     padding:4px 10px; font-size:12.5px; background:transparent; color:var(--indigo);
     border:1px solid var(--paper-line); border-radius:var(--radius-sm); cursor:pointer;
   }
+  .field.flash{ outline:2px solid var(--indigo); outline-offset:6px; border-radius:var(--radius-sm); transition:outline-color 0.3s; }
   h4.adv-script{ font-size:14px; margin:22px 0 10px; color:var(--ink); }
   .adv-actions{ display:flex; flex-direction:column; gap:10px; }
   .mode-switcher{ position:relative; flex-shrink:0; }
@@ -680,7 +681,8 @@
     <ul>
       <li>Learn kana and kanji with spaced repetition.</li>
       <li>Tap Start. New characters are shown once, then tested.</li>
-      <li>Draw cards: draw, Reveal, then Right or Wrong.</li>
+      <li>Draw, then reveal. Self-graded.</li>
+      <li>Prefer multiple choice? Set Answer by to Tap. <button class="reset-one" id="infoAnswerByBtn" type="button">Open setting</button></li>
       <li>Missed cards come back. Short sessions work best.</li>
       <li>Rows unlock as you learn them.</li>
       <li>Basic settings cover most needs. Advanced changes pacing.</li>
@@ -1774,6 +1776,17 @@ function closeInfo(){ infoSheet.hidden = true; infoBtn.focus(); }
 infoBtn.onclick = openInfo;
 document.getElementById('infoCloseBtn').onclick = closeInfo;
 infoSheet.addEventListener('click', e=>{ if(e.target === infoSheet) closeInfo(); });
+/* Shortcut from the info sheet straight to the Answer by setting. */
+document.getElementById('infoAnswerByBtn').onclick = ()=>{
+  infoSheet.hidden = true;
+  setRoute('settings');
+  const f = document.getElementById('answerByField');
+  if(f){
+    f.scrollIntoView({ block:'center' });
+    f.classList.add('flash');
+    setTimeout(()=> f.classList.remove('flash'), 1500);
+  }
+};
 document.addEventListener('keydown', e=>{ if(e.key === 'Escape' && !infoSheet.hidden) closeInfo(); });
 
 /* ---------- Header mode switcher ---------- */
@@ -2651,7 +2664,7 @@ function renderSettings(){
       <label>Theme</label>
       ${choiceRow('data-th', [['dark','Dark'],['light','Light']], s.theme==='light'?'light':'dark')}
     </div>
-    <div class="field">
+    <div class="field" id="answerByField">
       <label>Answer by</label>
       ${ENABLED_SCRIPTS.map(id=>`
         <div class="setting-line"><span>${SCRIPT_DEFS[id].label}</span>
