@@ -61,7 +61,7 @@ Defaults. A scene slot can override any of these on purpose (for example a ponyt
 
 ## Master prompt
 
-Copied word for word every time. Only `{OUTFIT}` and `{SCENE}` change; `{OUTFIT}` is the default outfit line below unless the sticker calls for another. Add the style suffix from `art/style.md` at the end.
+Copied word for word every time. Only `{OUTFIT}` and `{SCENE}` change; `{OUTFIT}` is the default outfit line below unless the sticker calls for another. For stickers, add the prompt suffix from `art/style.md` at the end.
 
 ```
 Kana, an original anime woman in her early twenties, university student, slim, full-body proportions (1:6.5 head-to-body).
