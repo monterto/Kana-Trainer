@@ -461,19 +461,10 @@
     background:var(--indigo); color:#F7F3E8; border:none; cursor:pointer;
   border-radius:var(--radius);}
   .submit-btn:disabled{ background:var(--paper-line); color:var(--ink-soft); }
-  /* Typing on a phone: the on-screen keyboard takes over half the screen,
-     so pack the prompt, input and Check into the top part that stays visible. */
-  body.typing header{ display:none; }
-  body.typing main{ padding:8px 12px 24px; }
-  body.typing .session-bar{ margin-bottom:6px; }
-  body.typing .card-inner{ padding:12px 16px 14px; }
-  body.typing .prompt-label{ margin-bottom:4px; }
-  body.typing .prompt-kana{ font-size:56px; }
-  body.typing .answer-area{ margin-top:10px; display:flex; gap:8px; justify-content:center; }
-  body.typing .romaji-input{ flex:1; min-width:0; max-width:240px; font-size:20px; padding:8px 12px; }
-  body.typing .submit-row{ margin-top:0; }
-  body.typing .submit-btn{ height:100%; padding:0 18px; }
-  body.typing .feedback{ margin-top:8px; }
+  /* Typing on a phone: the card stays the same; the page scrolls so it
+     sits right under the top edge, above the on-screen keyboard. The extra
+     bottom room lets it scroll that far even when the page is short. */
+  body.typing main{ padding-bottom:70vh; }
 
   .grid{
     display:grid;
@@ -1810,16 +1801,20 @@ document.addEventListener('keydown', (e)=>{
   if(keyHandler && !e.ctrlKey && !e.metaKey && !e.altKey) keyHandler(e);
 });
 
+function scrollCardToTop(){
+  const bar = document.querySelector('.session-bar');
+  if(bar) window.scrollTo(0, bar.getBoundingClientRect().top + window.scrollY - 8);
+}
 function setRoute(r){
   route = r;
   keyHandler = null;
   document.body.classList.remove('typing');
   if(window.visualViewport && !visualViewport.__typingHooked){
-    /* iOS lays the keyboard over the page and scrolls it; keep the compact
-       typing layout pinned to the top so the prompt stays in view. */
+    /* The keyboard opening or closing resizes the visible area (and iOS
+       scrolls the page on its own); put the card back under the top edge. */
     visualViewport.__typingHooked = true;
     visualViewport.addEventListener('resize', ()=>{
-      if(document.body.classList.contains('typing')) window.scrollTo(0,0);
+      if(document.body.classList.contains('typing')) scrollCardToTop();
     });
   }
   document.querySelectorAll('.menu-panel button[data-route]').forEach(b=>{
@@ -2318,7 +2313,7 @@ function renderCard(){
       <div class="prompt-label">${card.meaning ? 'Type the reading or the meaning' : 'Type the reading'}</div>
       <div class="prompt-kana jp">${card.kana}</div>
       <div class="answer-area">
-        <input type="text" id="romajiInput" class="romaji-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" placeholder="${card.meaning ? 'reading or meaning…' : 'type romaji…'}">
+        <input type="text" id="romajiInput" class="romaji-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="go" placeholder="${card.meaning ? 'reading or meaning…' : 'type romaji…'}">
         <div class="submit-row"><button class="submit-btn" id="submitBtn">Check</button></div>
       </div>
       <div class="feedback" id="feedback"></div>
@@ -2365,6 +2360,7 @@ function renderCard(){
   }
 
   const touchTyping = card.direction === 'production' && matchMedia('(hover:none)').matches;
+  if(document.body.classList.contains('typing') && !touchTyping) window.scrollTo(0,0);
   document.body.classList.toggle('typing', touchTyping);
   $main.innerHTML = `
     ${sessionBarHtml()}
@@ -2511,10 +2507,10 @@ function renderCard(){
   if(card.direction === 'production'){
     const input = document.getElementById('romajiInput');
     const submitBtn = document.getElementById('submitBtn');
-    if(touchTyping) window.scrollTo(0,0);
+    if(touchTyping) scrollCardToTop();
     input.focus();
     input.addEventListener('focus', ()=>{
-      setTimeout(()=> touchTyping ? window.scrollTo(0,0) : input.scrollIntoView({ block:'center', behavior:'smooth' }), 250);
+      setTimeout(()=> touchTyping ? scrollCardToTop() : input.scrollIntoView({ block:'center', behavior:'smooth' }), 250);
     });
     function submit(){
       const raw = input.value.trim();
