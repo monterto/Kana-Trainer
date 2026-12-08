@@ -452,6 +452,35 @@
     background:transparent; color:var(--ink-soft); cursor:pointer;
   border-radius:var(--radius-sm);}
   .draw-tools button:hover{ color:var(--ink); border-color:var(--indigo); }
+  .draw-pair{ display:flex; gap:12px; justify-content:center; align-items:flex-start; }
+  .draw-slot{ display:flex; flex-direction:column; align-items:center; }
+  .answer-slot, .answer-reading{ display:none; }
+  .answer-box{
+    width:140px; height:140px; display:flex; align-items:center; justify-content:center;
+    background:var(--card); border:1px solid var(--moss); border-radius:var(--radius-sm);
+  }
+  .answer-box .answer-kana{ font-size:96px; line-height:1; }
+  .draw-wrap.revealed canvas.draw-canvas{ width:140px; height:140px; cursor:default; }
+  .draw-wrap.revealed .answer-slot{ display:flex; }
+  .draw-wrap.revealed .draw-tools{ display:none; }
+  .draw-wrap.revealed .answer-reading{ display:block; }
+  .answer-reading{ margin-top:12px; }
+  /* Same height before and after reveal, so the thumb zone below never
+     moves: Reveal and Wrong/Right sit in exactly the same spot. */
+  #drawWrap{ min-height:272px; }
+  .speak-btn{
+    font-size:20px; vertical-align:middle; margin-left:6px; padding:4px 12px;
+    background:transparent; border:1px solid var(--paper-line); border-radius:var(--radius-pill);
+    color:var(--ink); cursor:pointer;
+  }
+  .thumb-zone{ display:flex; gap:12px; margin-top:22px; height:120px; }
+  .thumb-zone button{ flex:1; border:none; border-radius:var(--radius-lg); font-size:19px; font-weight:700; cursor:pointer; }
+  .reveal-big{ background:var(--indigo); color:#F7F3E8; }
+  .grade-big{ display:none; color:#fff; }
+  .grade-big.no{ background:var(--hanko); }
+  .grade-big.yes{ background:var(--moss); }
+  .thumb-zone.revealed .reveal-big{ display:none; }
+  .thumb-zone.revealed .grade-big{ display:block; }
   .reveal-compare{
     display:flex; align-items:center; justify-content:center;
     margin-top:6px;
@@ -1239,7 +1268,7 @@ function sessionBarHtml(){
   const pct = session.uniqueTotal ? Math.round(100*done/session.uniqueTotal) : 0;
   return `
     <div class="session-bar">
-      <span>${done} / ${session.uniqueTotal} done</span>
+      <span>${done} / ${session.uniqueTotal}</span>
       <div class="track"><div class="fill" style="width:${pct}%"></div></div>
       <span>${session.correctCount} correct</span>
       <button class="end-session-btn" id="endSessionBtn" type="button">End</button>
@@ -1865,30 +1894,25 @@ function renderHome(){
   const kanaMethod = state.settings.kanaInputMode.hiragana;
   const welcomeHtml = state.seenWelcome ? '' : `
     <div class="welcome">
-      <h2>Welcome to Kana Trainer</h2>
-      <ul>
-        <li>Each session mixes a few new characters with reviews of ones you've already seen. Short sessions a few times a day work best.</li>
-        <li>New characters are shown to you once, then tested straight away.</li>
-        <li>Cards go both ways: see the romaji and produce the character, or see the character and type its reading.</li>
-        <li>Missed cards come back a few cards later. You can end a session at any time.</li>
-      </ul>
-      <p class="help" style="margin:0 0 6px;">How do you want to answer romaji → kana cards? (You can change this in Settings.)</p>
+      <h2>Welcome</h2>
+      <p class="help" style="margin:0 0 10px;">Short sessions, a few times a day.</p>
       <div class="choice-row">
-        <button data-welcome-method="draw" class="${kanaMethod==='draw'?'active':''}">Draw it, then grade myself</button>
-        <button data-welcome-method="select" class="${kanaMethod==='select'?'active':''}">Tap it in a grid</button>
+        <span class="help" style="align-self:center;margin:0;">Answer by:</span>
+        <button data-welcome-method="draw" class="${kanaMethod==='draw'?'active':''}">Draw</button>
+        <button data-welcome-method="select" class="${kanaMethod==='select'?'active':''}">Tap</button>
       </div>
-      <button class="muted-btn" id="welcomeDoneBtn" style="margin-top:12px;">Got it</button>
+      <button class="muted-btn" id="welcomeDoneBtn" style="margin-top:12px;">OK</button>
     </div>`;
 
   $main.innerHTML = `
     ${welcomeHtml}
     <div class="summary-row">
-      <div class="stat-block"><div class="num">${due}</div><div class="lab">cards due now${homeDirections.length>1?' (each direction counts)':''}</div></div>
-      <div class="stat-block"><div class="num">${learnedChars}/${homeChars.length}</div><div class="lab">characters learned</div></div>
+      <div class="stat-block"><div class="num">${due}</div><div class="lab">due</div></div>
+      <div class="stat-block"><div class="num">${learnedChars}/${homeChars.length}</div><div class="lab">learned</div></div>
     </div>
     <button class="start-btn" id="startBtn" ${primaryDisabled?'disabled':''}>${primaryLabel}</button>
     ${waitBlockHtml}
-    ${scriptMode==='mixed' ? `<p class="help">Mixed mode reviews whatever's already unlocked in Hiragana, Katakana and Kanji — it never introduces new characters. Switch to one of those modes to learn new ones.</p>` : ''}
+    ${scriptMode==='mixed' ? `<p class="help">Review only. No new characters.</p>` : ''}
     ${leeches > 0 ? `<button class="muted-btn leech-btn" id="leechBtn">⚠ Trouble spots (${leeches})</button>` : ''}
     ${introducedCount > 0 ? `
     <div class="free-study-wrap">
@@ -2057,16 +2081,24 @@ function renderCard(){
       <div class="prompt-label">Draw the matching ${charWord} from memory</div>
       <div class="prompt-romaji">${card.romaji}</div>
       ${homophoneNote}
-      <div class="draw-wrap">
-        <canvas id="drawCanvas" class="draw-canvas" width="220" height="220"></canvas>
-        <div class="draw-tools">
-          <button id="clearBtn" type="button">Clear</button>
-          <button id="revealBtn" type="button">Reveal answer</button>
+      <div class="draw-wrap" id="drawWrap">
+        <div class="draw-pair">
+          <div class="draw-slot">
+            <canvas id="drawCanvas" class="draw-canvas" width="220" height="220"></canvas>
+          </div>
+          <div class="draw-slot answer-slot">
+            <div class="answer-box"><span class="answer-kana jp">${card.kana}</span></div>
+          </div>
         </div>
-        <div id="revealZone"></div>
-        <div class="kbd-hint">Keys: Space reveals · 1 = wrong · 2 = right · Enter continues</div>
+        <div class="draw-tools"><button id="clearBtn" type="button">Clear</button></div>
+        ${('speechSynthesis' in window) ? '<div class="answer-reading"><button class="speak-btn" id="speakBtn" type="button" aria-label="Play">🔊</button></div>' : ''}
       </div>
-      <div class="feedback" id="feedback"></div>
+      <div class="thumb-zone">
+        <button class="reveal-big" id="revealBtn" type="button">Reveal</button>
+        <button class="grade-big no" id="selfNo" type="button">Wrong</button>
+        <button class="grade-big yes" id="selfYes" type="button">Right</button>
+      </div>
+      <div class="kbd-hint">Space: reveal · 1: wrong · 2: right</div>
     `;
   } else {
     const pool = gridPool(card);
@@ -2080,7 +2112,7 @@ function renderCard(){
         <div class="grid" id="grid">
           ${options.map(o=>`<button data-kana="${o.kana}" data-romaji="${o.romaji}">${o.kana}</button>`).join('')}
         </div>
-        <div class="kbd-hint">Keys: arrows move · Enter picks</div>
+        <div class="kbd-hint">Arrows · Enter</div>
       </div>
       <div class="feedback" id="feedback"></div>
     `;
@@ -2172,18 +2204,17 @@ function renderCard(){
     if(info.homophoneChosen){
       text = 'Correct — ' + info.homophoneChosen + ' is also read "' + card.romaji + '"';
     } else if(correct){
-      text = info.override ? 'Counted as correct' : 'Correct';
-      if(info.inexact) text += ' — usually spelled "' + card.romaji + '"';
+      text = 'Correct';
+      if(info.inexact) text += ' · ' + card.romaji;
       /* Only mention the next review when this answer actually moved it.
          Practice on a card that wasn't due yet leaves the schedule alone. */
       else if(card.phase==='review' && card.dueDate !== prevDueDate){
         text += ' — next review in ' + card.interval + ' day' + (card.interval===1?'':'s');
       }
     } else {
-      text = 'Not quite — ' + card.kana + ' is "' + card.romaji + '"' + (card.meaning ? ' (' + card.meaning + ')' : '');
-      if(info.typed) text += '. You typed "' + info.typed + '"';
+      text = card.kana + ' = ' + card.romaji + (card.meaning ? ' (' + card.meaning + ')' : '');
+      if(info.typed) text += ' · you typed ' + info.typed;
     }
-    if(info.cappedOut && !correct) text += ' — this one will come up first next session.';
     fb.textContent = text;
   }
 
@@ -2194,11 +2225,12 @@ function renderCard(){
     const snapshot = takeSnapshot();
     const r = applyAnswer(correct);
     showFeedback(correct, Object.assign({}, info, { cappedOut:r.cappedOut }), snapshot.card.dueDate);
+    if(info.advance){ renderCard(); return; } // draw mode: grading is the last step
     refreshSessionBar();
     document.querySelectorAll('.grid button, #submitBtn, #romajiInput, #clearBtn, #revealBtn, #selfYes, #selfNo').forEach(el=> el.disabled = true);
 
-    /* Every answer mode waits for Continue now. Draw mode used to move on
-       by itself after half a second, before the feedback could be read. */
+    /* Tap-grid and typed answers wait for Continue so the feedback can be
+       read. Draw mode returned above: its reveal already is the feedback. */
     const actions = document.createElement('div');
     const cont = document.createElement('button');
     cont.className = 'next-btn';
@@ -2209,7 +2241,7 @@ function renderCard(){
       const typo = document.createElement('button');
       typo.className = 'typo-btn';
       typo.type = 'button';
-      typo.textContent = 'I typed it right, count it';
+      typo.textContent = 'Count as right';
       typo.onclick = ()=>{
         restoreSnapshot(snapshot);
         const r2 = applyAnswer(true);
@@ -2279,7 +2311,11 @@ function renderCard(){
       const cy = (e.touches ? e.touches[0].clientY : e.clientY) - r.top;
       return [cx*scale, cy*scale];
     }
-    function start(e){ e.preventDefault(); drawing = true; [lastX,lastY] = pos(e); }
+    function start(e){
+      e.preventDefault();
+      if(wrap.classList.contains('revealed')) return; // drawing is frozen once revealed
+      drawing = true; [lastX,lastY] = pos(e);
+    }
     function move(e){
       if(!drawing) return;
       e.preventDefault();
@@ -2294,34 +2330,48 @@ function renderCard(){
 
     document.getElementById('clearBtn').onclick = ()=>{ ctx.clearRect(0,0,SIZE,SIZE); drawGuides(); };
 
+    /* Reveal swaps the page in place: the drawing shrinks to the left, the
+       correct character appears beside it with its reading, and the
+       Reveal button in the thumb zone becomes Wrong / Right. Grading goes
+       straight to the next card, with no Continue step. */
+    const wrap = document.getElementById('drawWrap');
     const revealBtn = document.getElementById('revealBtn');
-    revealBtn.onclick = ()=>{
-      revealBtn.disabled = true;
-      document.getElementById('clearBtn').disabled = true;
-      document.getElementById('revealZone').innerHTML = `
-        <div class="reveal-compare">
-          <div class="answer-kana jp">${card.kana}</div>
-        </div>
-        <div class="self-grade">
-          <button class="no" id="selfNo">I was wrong</button>
-          <button class="yes" id="selfYes">I had it right</button>
-        </div>
-      `;
-      document.getElementById('selfYes').onclick = ()=> finish(true);
-      document.getElementById('selfNo').onclick = ()=> finish(false);
-    };
+    const zone = document.querySelector('.thumb-zone');
+    function speak(){
+      try{
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(card.kana);
+        u.lang = 'ja-JP';
+        speechSynthesis.speak(u);
+      }catch(err){}
+    }
+    const speakBtn = document.getElementById('speakBtn');
+    if(speakBtn) speakBtn.onclick = speak;
+    function reveal(){
+      if(wrap.classList.contains('revealed')) return;
+      drawing = false;
+      wrap.classList.add('revealed');
+      zone.classList.add('revealed');
+    }
+    function grade(correct){
+      if(answered || !wrap.classList.contains('revealed')) return;
+      finish(correct, { advance:true });
+    }
+    revealBtn.onclick = reveal;
+    document.getElementById('selfYes').onclick = ()=> grade(true);
+    document.getElementById('selfNo').onclick = ()=> grade(false);
 
     keyHandler = (e)=>{
       if(answered) return;
-      const revealed = !!document.getElementById('selfYes');
+      const revealed = wrap.classList.contains('revealed');
       if(!revealed && (e.key === ' ' || e.key === 'Enter')){
-        if(e.target && e.target.tagName === 'BUTTON') return; // let a focused button handle its own key
+        if(e.target && e.target.tagName === 'BUTTON' && e.target !== revealBtn) return;
         e.preventDefault();
-        revealBtn.click();
+        reveal();
       } else if(revealed && e.key === '1'){
-        e.preventDefault(); finish(false);
+        e.preventDefault(); grade(false);
       } else if(revealed && e.key === '2'){
-        e.preventDefault(); finish(true);
+        e.preventDefault(); grade(true);
       }
     };
   } else {
@@ -2373,21 +2423,19 @@ function renderSessionEnd(){
   const answeredKeys = Object.keys(session.firstResult);
   const firstTryRight = answeredKeys.filter(k=>session.firstResult[k]).length;
   const pct = answeredKeys.length ? Math.round(100*firstTryRight/answeredKeys.length) : 0;
-  const endedEarly = session.pos < session.queue.length;
   const scriptMode = state.settings.studyScript;
   const moreDue = dueCount(scriptMode);
   const summary = answeredKeys.length
-    ? `${firstTryRight} of ${answeredKeys.length} card${answeredKeys.length===1?'':'s'} right on the first try.`
-    : 'No cards answered this time.';
+    ? `${firstTryRight} / ${answeredKeys.length} first try`
+    : '';
   const retries = session.answers - answeredKeys.length;
   $main.innerHTML = `
     <div class="session-end">
       <div class="num">${answeredKeys.length ? pct + '%' : '—'}</div>
       <p>${summary}</p>
-      ${retries > 0 ? `<p class="help">Plus ${retries} retr${retries===1?'y':'ies'} of missed or still-learning cards.</p>` : ''}
-      ${endedEarly ? `<p class="help">Session ended early. Anything you didn't reach stays due.</p>` : ''}
-      ${session.carriedOver && session.carriedOver.size ? `<p class="help">${session.carriedOver.size} card${session.carriedOver.size===1?'':'s'} still being learned will come up first next session.</p>` : ''}
-      ${moreDue > 0 ? `<button class="start-btn" id="continueBtn" style="max-width:260px;margin:20px auto 0;">Keep studying ${modeLabel(scriptMode)} (${moreDue} more due)</button>` : ''}
+      ${retries > 0 ? `<p class="help">${retries} retr${retries===1?'y':'ies'}</p>` : ''}
+      ${session.carriedOver && session.carriedOver.size ? `<p class="help">${session.carriedOver.size} carried over</p>` : ''}
+      ${moreDue > 0 ? `<button class="start-btn" id="continueBtn" style="max-width:260px;margin:20px auto 0;">Keep studying (${moreDue})</button>` : ''}
       <button class="start-btn" id="doneBtn" style="max-width:260px;margin:${moreDue>0?'12px':'20px'} auto 0;background:transparent;color:var(--ink);border:1px solid var(--paper-line);">Back to overview</button>
     </div>
   `;
@@ -2516,7 +2564,7 @@ function scriptSettingsSectionHtml(scriptId){
   const methodLabel = scriptId === 'kanji' ? 'Romaji → kanji answer method' : 'Romaji → kana answer method';
   return `
     <details class="settings-group" data-group="${scriptId}" ${openSettingsGroups.has(scriptId)?'open':''}>
-    <summary>${def.label}${scriptId===state.settings.studyScript?' (current)':''}</summary>
+    <summary>${def.label}</summary>
     <div class="field">
       <label>New characters introduced per day</label>
       <input type="number" class="script-setting" data-field="newPerDay" data-script="${scriptId}" min="1" max="20" value="${s.newPerDay[scriptId]}">
@@ -2645,7 +2693,7 @@ function renderSettings(){
   let pendingOverridesReset = null;
   resetOverridesBtn.onclick = ()=>{
     if(!pendingOverridesReset){
-      resetOverridesBtn.textContent = 'Tap again to reset every row';
+      resetOverridesBtn.textContent = 'Tap again';
       pendingOverridesReset = setTimeout(()=>{
         pendingOverridesReset = null;
         resetOverridesBtn.textContent = 'Reset all rows to automatic (all scripts)';
@@ -2741,12 +2789,12 @@ document.getElementById('importFile').addEventListener('change', e=>{
            overwriting the current progress the moment a file is picked. */
         if(!msg) return;
         const reviews = (parsed.totals && parsed.totals.reviews) || 0;
-        msg.innerHTML = `This replaces your current progress (${state.totals.reviews} reviews) with the file's (${reviews} reviews).
+        msg.innerHTML = `Replace ${state.totals.reviews} reviews with ${reviews}?
           <span class="io-row" style="margin-top:8px;">
-            <button class="primary" id="confirmImportBtn" type="button">Replace my progress</button>
+            <button class="primary" id="confirmImportBtn" type="button">Replace</button>
             <button id="cancelImportBtn" type="button">Cancel</button>
           </span>`;
-        document.getElementById('cancelImportBtn').onclick = ()=>{ msg.textContent = 'Import cancelled.'; };
+        document.getElementById('cancelImportBtn').onclick = ()=>{ msg.textContent = ''; };
         document.getElementById('confirmImportBtn').onclick = ()=>{
           state = migrateState(parsed);
           rolloverDay();
