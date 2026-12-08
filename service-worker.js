@@ -1,5 +1,5 @@
 // Bump this on every deploy that changes app files, so old caches get replaced.
-const CACHE_NAME = 'kana-trainer-v1.30';
+const CACHE_NAME = 'kana-trainer-v1.31';
 
 const APP_SHELL = [
   './',
@@ -57,4 +57,11 @@ self.addEventListener('fetch', (event) => {
           : Response.error()));
     })
   );
+});
+
+// The info sheet asks which version is running.
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'version' && event.ports[0]) {
+    event.ports[0].postMessage({ version: CACHE_NAME });
+  }
 });
