@@ -14,12 +14,16 @@ Values marked **TBD** are M's call; fill them in once the first character's turn
 
 | Property | Value |
 |---|---|
-| Art style | TBD (for example flat cel shading, anime) |
-| Outline | TBD px at 512², color TBD |
-| Sticker border | TBD (for example 8 px white die-cut edge, or none) |
-| Shading | TBD (for example one shadow tone, no gradients) |
-| Highlights | TBD |
+| Art style | Anime, full proportions (not chibi) |
+| Outline | TBD px at 512², color TBD (dark, not pure black) |
+| Sticker border | White die-cut edge, ~10 px at 512², even all round. **Added in post, not generated** (see below) |
+| Shading | Flat cel shading: one shadow tone per color, no gradients |
+| Highlights | TBD (hair and eyes only) |
 | Background | None (transparent) |
+
+## Die-cut border
+
+Generate the character with no border, then add the white edge when exporting: an outside stroke on the cutout (any editor with layer stroke, such as Photopea). A border drawn by the generator varies in thickness from image to image; a stroke doesn't. Leave enough padding that the stroke isn't clipped at 512².
 
 ## Never (whole set)
 
