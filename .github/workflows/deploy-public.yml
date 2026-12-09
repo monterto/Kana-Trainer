@@ -1,0 +1,60 @@
+# Publishes the app to the public site repo, so this source repo can stay private.
+# Setup steps are in HANDOFF.md under "Hosting".
+name: Deploy to public site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-public
+  cancel-in-progress: true
+
+env:
+  PUBLIC_REPO: monterto/Kana-Trainer
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check setup
+        id: check
+        env:
+          TOKEN: ${{ secrets.PUBLIC_SITE_TOKEN }}
+        run: |
+          # Never push the site into this repo itself (it's still named
+          # Kana-Trainer until it gets renamed during setup).
+          if [ "${GITHUB_REPOSITORY,,}" = "${PUBLIC_REPO,,}" ]; then
+            echo "::notice::This repo is still $PUBLIC_REPO, so there's nothing to deploy to yet. Skipping."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          elif [ -z "$TOKEN" ]; then
+            echo "::warning::PUBLIC_SITE_TOKEN secret is missing. Skipping deploy."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build site folder
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          mkdir site
+          # Only the files the app needs. Notes, workflows and history stay private.
+          cp index.html manifest.webmanifest service-worker.js icon-*.png site/
+          cp -r fonts stickers site/
+          touch site/.nojekyll
+          printf '# Kana Trainer\n\nhttps://monterto.github.io/Kana-Trainer/\n' > site/README.md
+
+      - name: Push to public repo
+        if: steps.check.outputs.skip != 'true'
+        env:
+          TOKEN: ${{ secrets.PUBLIC_SITE_TOKEN }}
+        run: |
+          cd site
+          git init -q -b main
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Deploy $(grep -o "kana-trainer-v[0-9.]*" service-worker.js)"
+          # One fresh commit each deploy, so the public repo never holds source history.
+          git push -f "https://x-access-token:${TOKEN}@github.com/${PUBLIC_REPO}.git" main
