@@ -57,7 +57,7 @@ Defaults. A scene slot can override any of these on purpose (for example a ponyt
 - Glasses, earrings, other hair accessories
 - Hair longer than the shoulders, ponytails, buns
 - Any school uniform look (ribbon tie, sailor collar, pleated mini skirt), or a real school's crest
-- A sexualized pose or outfit, or looking younger than her 20s
+- Anything not safe for work (nudity, lingerie, suggestive poses), or looking younger than her 20s. Glamorous, fitted outfits are fine at SSR and Legendary; see `stickers.md`.
 
 ## Master prompt
 
@@ -94,6 +94,10 @@ Character turnaround sheet on a flat light gray background: four full-body views
 ```
 
 Make several, pick the best, fix details by editing, and repeat until M approves it. That image becomes v1.
+
+## Sticker plan
+
+Outfit and pose for every achievement sticker: `stickers.md`.
 
 ## References
 
