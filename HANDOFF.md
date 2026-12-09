@@ -6,7 +6,15 @@ Read this first if you're picking up work on this repo, whether you're a person 
 ## What it is
 
 A personal flashcard PWA for learning hiragana, katakana and a starter set of kanji with spaced repetition.
-It's hosted on GitHub Pages from `main`, has no build step and no dependencies, and works offline.
+It has no build step and no dependencies, and works offline. See **Hosting** for how it gets published.
+
+## Hosting
+
+- Source lives in a private repo. The live site is served by GitHub Pages from the public repo `monterto/Kana-Trainer` (branch `main`, root) at https://monterto.github.io/Kana-Trainer/.
+- `.github/workflows/deploy-public.yml` runs on every push to `main` (or by hand from the Actions tab). It copies only the app files (`index.html`, manifest, worker, icons, `fonts/`, `stickers/`) into one fresh commit and force-pushes it to the public repo. Notes, workflows and history never go there.
+- It needs the secret `PUBLIC_SITE_TOKEN` in the source repo: a fine-grained token with **Contents: Read and write** on `monterto/Kana-Trainer` only. When it expires, deploys skip with a warning until it's replaced.
+- Keeping the same URL keeps the same origin, so saved progress (localStorage) and the installed PWA carry over.
+- **Add any new top-level app file to the copy step** in the workflow, or the live site won't get it.
 
 ## Working rules from the owner (M)
 
@@ -144,3 +152,4 @@ There's no test suite. Changes are checked by driving the page headlessly with p
 | 24 | 1.43 | Stickers in the ☰ menu; system back navigates in-app; header back arrow |
 | 25 | 1.44 | Per-script daily credits (1/2/3), pull costs 5, rolling 7-day tracker, pull-to-refresh off, reload restores the screen or session |
 | 26 | 1.45 | Home: stats and streak in one card, full-width 7-day dots |
+| 28 | | Deploy to a public site repo so this source repo can go private |
