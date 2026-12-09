@@ -31,12 +31,12 @@ It has no build step and no dependencies, and works offline. See **Hosting** for
 | `service-worker.js` | Cache-first offline cache. **Bump `CACHE_NAME` on every deploy** |
 | `manifest.webmanifest`, `icon-*.png` | PWA install metadata |
 | `fonts/` | M PLUS 1p (OFL) for Japanese glyphs |
-| `stickers/` | Sticker art (`<id>.png`) and `README.md` listing every sticker id |
+| `stickers/` | Sticker art (`<code>.png`, e.g. `A001.png`) and `README.md` listing every code |
 | `art/` | Character design workflow: shared style sheet, per-character sheets, references and generation logs. Not loaded by the app |
 
 ## Versioning and updates
 
-- `CACHE_NAME = 'kana-trainer-vX.YY'` in `service-worker.js`. Bump the minor number in every PR that changes app files. The current version is **v1.45**.
+- `CACHE_NAME = 'kana-trainer-vX.YY'` in `service-worker.js`. Bump the minor number in every PR that changes app files. The current version is **v1.46**.
 - The info sheet (ⓘ) shows the running version. The worker returns its `CACHE_NAME` in response to a `{type:'version'}` message.
 - The install step uses `cache: 'reload'`, so GitHub Pages' 10-minute HTTP cache can't store stale files.
 - `applyPendingUpdate()` reloads to a new version only outside a study session, so an update never kills a session in progress.
@@ -87,13 +87,14 @@ Search for these names. The sections are marked with `/* ---------- X ----------
 
 ## Stickers (framework, art pending)
 
+- **Sticker ids are codes** that double as art file names: `A001`…`A023` for achievements (in array order), `G001`… for gacha. `migrateState` renames the old ids (`gen-first-steps`, `gacha-01`…) in saved progress and imports.
 - **Achievement stickers:** `ACHIEVEMENT_STICKERS`, 23 stickers in the General, Hiragana, Katakana and Kanji sets.
   - Rarity tiers: Common, Uncommon, Rare, SSR, Legendary. Hiragana and Katakana go C / U / R / SSR. Kanji goes U / R / R / Legendary, and Legendary is used only for All kanji.
   - The extra rows from Settings have their own stickers: Youon for Hiragana and Katakana (Rare) and Travel kanji (SSR). "All hiragana", "All katakana" and "All kanji" count base rows only.
   - Rarity looks (CSS `.r-<rarity>`): Common gray, Uncommon green, Rare blue with a glow, SSR holographic foil that follows the pointer or phone tilt (`--tx`/`--ty` on `<html>`; iOS asks for tilt permission on the first sticker tap) with a sweeping sheen, and Legendary metallic gold with a shimmer and sparkles in the unlock moment. Locked stickers keep only the border colour. `prefers-reduced-motion` turns the animations off.
   - Each has `{ id, set, name, rarity, hint, flavor, test(ctx) }`.
   - `awardAchievements()` checks them at the end of each real session (not previews).
-- **Collection (gacha):** `GACHA_STICKERS`, 30 stickers (`gacha-01`…`gacha-30`): 16 Common, 8 Uncommon, 4 Rare, 2 SSR.
+- **Collection (gacha):** `GACHA_STICKERS`, 30 stickers (`G001`…`G030`): 16 Common, 8 Uncommon, 4 Rare, 2 SSR.
   - `grantScriptCredit(script)` gives credits on the first graded answer of the day in each script: `SCRIPT_CREDITS` = hiragana 1, katakana 2, kanji 3. They stack, so all three in a day is 6.
   - `grantDailyCredit()` adds 1 more on every 7th streak day. The streak counts any script.
   - `pullSticker()` costs `PULL_COST` (5) credits and picks a tier by weights 60/25/12/3 among tiers with stickers left. It never gives a duplicate.
@@ -101,7 +102,7 @@ Search for these names. The sections are marked with `/* ---------- X ----------
 - **Gallery:** ☰ → Stickers (`renderStickers`).
   - Locked stickers show the art as a silhouette with a lock, or a "?" tile when there's no art yet.
   - Tapping a sticker opens `openStickerSheet()`: name, rarity, "How to unlock", and flavor (shown only when filled in).
-- **Adding art:** drop `stickers/<id>.png` (a transparent cutout, ~512²) and fill in `name` and `flavor` in the arrays. No other code change is needed.
+- **Adding art:** drop `stickers/<code>.png` (a transparent cutout, ~512²) and fill in `name` and `flavor` in the arrays. No other code change is needed.
 - **Creator mode:** 7 quick taps on the version line in the info sheet. It shows every sticker and replays the unlock animation.
   - It's stored in the `kanaTrainerCreator` localStorage key, so it's never part of progress or Export.
 - The mascot is an original anime-girl character. Her design and the art are still to come.
@@ -155,4 +156,4 @@ There's no test suite. Changes are checked by driving the page headlessly with p
 | 25 | 1.44 | Per-script daily credits (1/2/3), pull costs 5, rolling 7-day tracker, pull-to-refresh off, reload restores the screen or session |
 | 26 | 1.45 | Home: stats and streak in one card, full-width 7-day dots |
 | 28 | | Deploy to a public site repo so this source repo can go private |
-| 27 | — | Character design workflow in `art/` (docs only, no cache bump) |
+| 27 | 1.46 | Character design workflow in `art/`; sticker ids become codes (A001…, G001…) with migration |

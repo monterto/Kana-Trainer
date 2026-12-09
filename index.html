@@ -1278,6 +1278,13 @@ function migrateState(raw){
   if(!Array.isArray(raw.studyDays)) raw.studyDays = [];
   if(!raw.stickers || typeof raw.stickers !== 'object') raw.stickers = {};
   if(!raw.stickers.earned || typeof raw.stickers.earned !== 'object') raw.stickers.earned = {};
+  /* v1.46 renamed sticker ids to codes (A001…, G001…) that match the art files. */
+  const LEGACY_ACH = ['gen-first-steps','gen-streak-3','gen-streak-7','gen-streak-30','gen-perfect','gen-comeback','gen-reviews-100','gen-reviews-1000','hira-first-row','hira-10','hira-25','hira-all','hira-youon','kata-first-row','kata-10','kata-25','kata-all','kata-youon','kanji-first','kanji-10','kanji-25','kanji-all','kanji-travel'];
+  for(const id of Object.keys(raw.stickers.earned)){
+    const ai = LEGACY_ACH.indexOf(id), gm = /^gacha-(\d+)$/.exec(id);
+    const to = ai >= 0 ? 'A' + String(ai+1).padStart(3,'0') : gm ? 'G' + gm[1].padStart(3,'0') : null;
+    if(to){ if(!raw.stickers.earned[to]) raw.stickers.earned[to] = raw.stickers.earned[id]; delete raw.stickers.earned[id]; }
+  }
   if(typeof raw.stickers.credits !== 'number') raw.stickers.credits = 0;
   if(typeof raw.stickers.sessions !== 'number') raw.stickers.sessions = 0;
   if(typeof raw.newIntroducedToday === 'number'){
@@ -3065,7 +3072,7 @@ function renderSessionEnd(){
       const comeback = (session.startLeeches || []).some(k=>{ const c = state.cards[k]; return c && !isLeech(c) && c.phase === 'review'; });
       session.newStickers = awardAchievements({ perfect10: perfect && answeredKeys.length >= 10, comeback });
     }
-    const newStickers = session.newStickers || [];
+    const newStickers = (session.newStickers || []).filter(stickerById);
     rewardsHtml = `
       ${newStickers.length ? `<div class="end-group"><div class="end-label">New sticker</div><div class="end-stickers">${newStickers.map(id=>{ const st = stickerById(id); return `<button class="st-tile" data-sticker="${id}" type="button">${stickerArtHtml(st,false,false)}<span class="st-name">${stickerName(st)}</span></button>`; }).join('')}</div></div>` : ''}
       ${session.creditGain ? `<div class="end-credit">+${session.creditGain} credit${session.creditGain>1?'s':''}</div>` : ''}
@@ -3138,34 +3145,34 @@ function scriptRowLearned(ctx, script){
 }
 
 const ACHIEVEMENT_STICKERS = [
-  { id:'gen-first-steps',  set:'general', name:'First steps',  rarity:'common',   hint:'Finish a session',          flavor:'', test: c=> c.sessions >= 1 },
-  { id:'gen-streak-3',     set:'general', name:'3 days',       rarity:'common',   hint:'Study 3 days in a row',     flavor:'', test: c=> c.streak >= 3 },
-  { id:'gen-streak-7',     set:'general', name:'7 days',       rarity:'uncommon', hint:'Study 7 days in a row',     flavor:'', test: c=> c.streak >= 7 },
-  { id:'gen-streak-30',    set:'general', name:'30 days',      rarity:'ssr',      hint:'Study 30 days in a row',    flavor:'', test: c=> c.streak >= 30 },
-  { id:'gen-perfect',      set:'general', name:'Perfect',      rarity:'uncommon', hint:'Get every card right first try (10+ cards)', flavor:'', test: c=> c.perfect10 },
-  { id:'gen-comeback',     set:'general', name:'Comeback',     rarity:'rare',     hint:'Clear a trouble spot',      flavor:'', test: c=> c.comeback },
-  { id:'gen-reviews-100',  set:'general', name:'100 reviews',  rarity:'common',   hint:'Answer 100 cards',          flavor:'', test: c=> c.reviews >= 100 },
-  { id:'gen-reviews-1000', set:'general', name:'1000 reviews', rarity:'rare',     hint:'Answer 1,000 cards',        flavor:'', test: c=> c.reviews >= 1000 },
-  { id:'hira-first-row',   set:'hiragana', name:'First row',    rarity:'common',   hint:'Learn a full hiragana row', flavor:'', test: c=> scriptRowLearned(c,'hiragana') },
-  { id:'hira-10',          set:'hiragana', name:'10 learned',   rarity:'uncommon',   hint:'Learn 10 hiragana',         flavor:'', test: c=> scriptLearnedCount(c,'hiragana') >= 10 },
-  { id:'hira-25',          set:'hiragana', name:'25 learned',   rarity:'rare', hint:'Learn 25 hiragana',         flavor:'', test: c=> scriptLearnedCount(c,'hiragana') >= 25 },
-  { id:'hira-all',         set:'hiragana', name:'All hiragana', rarity:'ssr',     hint:'Learn every hiragana',      flavor:'', test: c=> scriptAllLearned(c,'hiragana') },
-  { id:'hira-youon',       set:'hiragana', name:'Youon',        rarity:'rare',     hint:'Learn every hiragana youon', flavor:'', test: c=> rowAllLearned(c,'hiragana','youon') },
-  { id:'kata-first-row',   set:'katakana', name:'First row',    rarity:'common',   hint:'Learn a full katakana row', flavor:'', test: c=> scriptRowLearned(c,'katakana') },
-  { id:'kata-10',          set:'katakana', name:'10 learned',   rarity:'uncommon',   hint:'Learn 10 katakana',         flavor:'', test: c=> scriptLearnedCount(c,'katakana') >= 10 },
-  { id:'kata-25',          set:'katakana', name:'25 learned',   rarity:'rare', hint:'Learn 25 katakana',         flavor:'', test: c=> scriptLearnedCount(c,'katakana') >= 25 },
-  { id:'kata-all',         set:'katakana', name:'All katakana', rarity:'ssr',     hint:'Learn every katakana',      flavor:'', test: c=> scriptAllLearned(c,'katakana') },
-  { id:'kata-youon',       set:'katakana', name:'Youon',        rarity:'rare',     hint:'Learn every katakana youon', flavor:'', test: c=> rowAllLearned(c,'katakana','youon') },
-  { id:'kanji-first',      set:'kanji',   name:'First kanji',  rarity:'uncommon',   hint:'Learn a kanji',             flavor:'', test: c=> scriptLearnedCount(c,'kanji') >= 1 },
-  { id:'kanji-10',         set:'kanji',   name:'10 learned',   rarity:'rare', hint:'Learn 10 kanji',            flavor:'', test: c=> scriptLearnedCount(c,'kanji') >= 10 },
-  { id:'kanji-25',         set:'kanji',   name:'25 learned',   rarity:'rare',     hint:'Learn 25 kanji',            flavor:'', test: c=> scriptLearnedCount(c,'kanji') >= 25 },
-  { id:'kanji-all',        set:'kanji',   name:'All kanji',    rarity:'legendary',      hint:'Learn every kanji',         flavor:'', test: c=> scriptAllLearned(c,'kanji') },
-  { id:'kanji-travel',     set:'kanji',   name:'Travel kanji', rarity:'ssr',      hint:'Learn every travel kanji',  flavor:'', test: c=> rowAllLearned(c,'kanji','travel') }
+  { id:'A001',             set:'general', name:'First steps',  rarity:'common',   hint:'Finish a session',          flavor:'', test: c=> c.sessions >= 1 },
+  { id:'A002',             set:'general', name:'3 days',       rarity:'common',   hint:'Study 3 days in a row',     flavor:'', test: c=> c.streak >= 3 },
+  { id:'A003',             set:'general', name:'7 days',       rarity:'uncommon', hint:'Study 7 days in a row',     flavor:'', test: c=> c.streak >= 7 },
+  { id:'A004',             set:'general', name:'30 days',      rarity:'ssr',      hint:'Study 30 days in a row',    flavor:'', test: c=> c.streak >= 30 },
+  { id:'A005',             set:'general', name:'Perfect',      rarity:'uncommon', hint:'Get every card right first try (10+ cards)', flavor:'', test: c=> c.perfect10 },
+  { id:'A006',             set:'general', name:'Comeback',     rarity:'rare',     hint:'Clear a trouble spot',      flavor:'', test: c=> c.comeback },
+  { id:'A007',             set:'general', name:'100 reviews',  rarity:'common',   hint:'Answer 100 cards',          flavor:'', test: c=> c.reviews >= 100 },
+  { id:'A008',             set:'general', name:'1000 reviews', rarity:'rare',     hint:'Answer 1,000 cards',        flavor:'', test: c=> c.reviews >= 1000 },
+  { id:'A009',             set:'hiragana', name:'First row',    rarity:'common',   hint:'Learn a full hiragana row', flavor:'', test: c=> scriptRowLearned(c,'hiragana') },
+  { id:'A010',             set:'hiragana', name:'10 learned',   rarity:'uncommon',   hint:'Learn 10 hiragana',         flavor:'', test: c=> scriptLearnedCount(c,'hiragana') >= 10 },
+  { id:'A011',             set:'hiragana', name:'25 learned',   rarity:'rare', hint:'Learn 25 hiragana',         flavor:'', test: c=> scriptLearnedCount(c,'hiragana') >= 25 },
+  { id:'A012',             set:'hiragana', name:'All hiragana', rarity:'ssr',     hint:'Learn every hiragana',      flavor:'', test: c=> scriptAllLearned(c,'hiragana') },
+  { id:'A013',             set:'hiragana', name:'Youon',        rarity:'rare',     hint:'Learn every hiragana youon', flavor:'', test: c=> rowAllLearned(c,'hiragana','youon') },
+  { id:'A014',             set:'katakana', name:'First row',    rarity:'common',   hint:'Learn a full katakana row', flavor:'', test: c=> scriptRowLearned(c,'katakana') },
+  { id:'A015',             set:'katakana', name:'10 learned',   rarity:'uncommon',   hint:'Learn 10 katakana',         flavor:'', test: c=> scriptLearnedCount(c,'katakana') >= 10 },
+  { id:'A016',             set:'katakana', name:'25 learned',   rarity:'rare', hint:'Learn 25 katakana',         flavor:'', test: c=> scriptLearnedCount(c,'katakana') >= 25 },
+  { id:'A017',             set:'katakana', name:'All katakana', rarity:'ssr',     hint:'Learn every katakana',      flavor:'', test: c=> scriptAllLearned(c,'katakana') },
+  { id:'A018',             set:'katakana', name:'Youon',        rarity:'rare',     hint:'Learn every katakana youon', flavor:'', test: c=> rowAllLearned(c,'katakana','youon') },
+  { id:'A019',             set:'kanji',   name:'First kanji',  rarity:'uncommon',   hint:'Learn a kanji',             flavor:'', test: c=> scriptLearnedCount(c,'kanji') >= 1 },
+  { id:'A020',             set:'kanji',   name:'10 learned',   rarity:'rare', hint:'Learn 10 kanji',            flavor:'', test: c=> scriptLearnedCount(c,'kanji') >= 10 },
+  { id:'A021',             set:'kanji',   name:'25 learned',   rarity:'rare',     hint:'Learn 25 kanji',            flavor:'', test: c=> scriptLearnedCount(c,'kanji') >= 25 },
+  { id:'A022',             set:'kanji',   name:'All kanji',    rarity:'legendary',      hint:'Learn every kanji',         flavor:'', test: c=> scriptAllLearned(c,'kanji') },
+  { id:'A023',             set:'kanji',   name:'Travel kanji', rarity:'ssr',      hint:'Learn every travel kanji',  flavor:'', test: c=> rowAllLearned(c,'kanji','travel') }
 ];
 /* Collection pool: 16 Common, 8 Uncommon, 4 Rare, 2 SSR. Names and flavor
    come with the art; until then they show as numbers. */
 const GACHA_STICKERS = Array.from({ length:30 }, (_, i)=>({
-  id: 'gacha-' + String(i+1).padStart(2,'0'),
+  id: 'G' + String(i+1).padStart(3,'0'),
   num: i + 1,
   rarity: i < 16 ? 'common' : i < 24 ? 'uncommon' : i < 28 ? 'rare' : 'ssr',
   name: '',
@@ -3174,7 +3181,7 @@ const GACHA_STICKERS = Array.from({ length:30 }, (_, i)=>({
 const GACHA_WEIGHTS = { common:60, uncommon:25, rare:12, ssr:3 };
 const ALL_STICKERS = ACHIEVEMENT_STICKERS.concat(GACHA_STICKERS);
 function stickerById(id){ return ALL_STICKERS.find(s=> s.id === id); }
-function isGacha(st){ return st.id.startsWith('gacha-'); }
+function isGacha(st){ return st.id[0] === 'G'; }
 function stickerName(st){ return st.name || (isGacha(st) ? '#' + st.num : ''); }
 
 function ensureStickerState(){

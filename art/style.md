@@ -55,4 +55,4 @@ Green because none of the default colors use it, so the background removes clean
 
 1. Remove the green (Photopea magic wand with anti-alias, or a background remover), check the edge at 200% for green fringe.
 2. Trim, then place on a 512×512 transparent canvas at about 85% height with ≥32 px padding.
-3. Save `stickers/<id>.png`.
+3. Save `stickers/<code>.png`.

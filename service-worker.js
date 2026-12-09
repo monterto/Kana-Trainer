@@ -1,5 +1,5 @@
 // Bump this on every deploy that changes app files, so old caches get replaced.
-const CACHE_NAME = 'kana-trainer-v1.45';
+const CACHE_NAME = 'kana-trainer-v1.46';
 
 const APP_SHELL = [
   './',
