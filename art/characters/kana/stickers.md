@@ -224,3 +224,109 @@ All kanji · Legendary
 - **Note:** Keep the gold as embroidery color, not a metallic shine. The app adds the Legendary gold effect.
 - **Status:** planned
 - **Changes:** none yet
+
+# Collection (gacha) stickers
+
+First batch of 11. The app's slots: `gacha-01`–`16` Common, `17`–`24` Uncommon, `25`–`28` Rare, `29`–`30` SSR. Unused slots stay as placeholders. Gacha has no Legendary tier yet, so `gacha-31` needs a small app change before it can drop. Names are proposals and need M's approval before they go in the app.
+
+## Common: daily life
+
+### gacha-01 · d1
+Sleepy (proposed name) · Common
+
+- **Outfit:** Indigo pajama set with a white cloud print, bare feet
+- **Pose:** Mid-yawn, one arm stretched up, the other hugging a pillow, eyes half closed.
+- **Status:** planned
+- **Changes:** none yet
+
+### gacha-02 · d1
+Pancakes (proposed name) · Common
+
+- **Outfit:** Red apron over a white tee and light jeans, slippers
+- **Pose:** Flipping a pancake in a frying pan, pancake just above the pan and touching it, tongue out in concentration.
+- **Status:** planned
+- **Changes:** none yet
+
+### gacha-03 · d1
+Green thumb (proposed name) · Common
+
+- **Outfit:** Denim overalls over a cream long-sleeve tee, straw sun hat, gardening gloves, rubber boots
+- **Pose:** Carrying a potted plant in both arms, mid-step, proud smile.
+- **Status:** planned
+- **Changes:** none yet
+
+### gacha-04 · d1
+Skater (proposed name) · Common
+
+- **Outfit:** Oversized gray hoodie, olive cargo pants, high-top sneakers
+- **Pose:** Skateboard tucked under one arm, peace sign with the other hand, relaxed lean.
+- **Status:** planned
+- **Changes:** none yet
+
+## Uncommon: seasonal and sporty
+
+### gacha-17 · d1
+Snow day (proposed name) · Uncommon
+
+- **Outfit:** Red puffer coat, indigo knit beanie (hairpin still visible below it), mittens, snow boots
+- **Pose:** Winding up to throw a snowball, one leg lifted, mischievous grin.
+- **Note:** The beanie overrides the "no other hair accessories" default. Log it.
+- **Status:** planned
+- **Changes:** none yet
+
+### gacha-18 · d1
+Ace (proposed name) · Uncommon
+
+- **Outfit:** White tennis dress with an indigo trim, white sneakers, wristband
+- **Pose:** Mid-serve, racket swung high overhead, up on her toes, ball touching the racket strings.
+- **Status:** planned
+- **Changes:** none yet
+
+## Rare: costumes
+
+### gacha-25 · d1
+Ninja (proposed name) · Rare
+
+- **Outfit:** Playful indigo ninja costume with a red sash, arm wraps, split-toe tabi boots, face uncovered
+- **Pose:** Mid-leap with knees tucked, one hand making a ninja hand sign, cheeky smile.
+- **Status:** planned
+- **Changes:** none yet
+
+### gacha-26 · d1
+Witch (proposed name) · Rare
+
+- **Outfit:** Cute witch costume: indigo pointed hat, black dress, red-lined cape, striped stockings, boots
+- **Pose:** Riding a broom side-saddle, one hand holding the hat brim, laughing.
+- **Note:** The witch hat overrides the "no other hair accessories" default; keep the hairpin visible. Log it.
+- **Status:** planned
+- **Changes:** none yet
+
+## SSR: showcase
+
+### gacha-29 · d1
+Beach day (proposed name) · SSR
+
+- **Outfit:** Retro red-and-white one-piece swimsuit, sheer indigo sarong tied at the hip, sunglasses pushed up on her head, flip-flops
+- **Pose:** Hopping on one foot holding an inflatable swim ring above her head, big laugh.
+- **Note:** The sunglasses override the "no glasses" default. Log it.
+- **Status:** planned
+- **Changes:** none yet
+
+### gacha-30 · d1
+Magical (proposed name) · SSR
+
+- **Outfit:** Magical-girl outfit: indigo and white with red ribbons, puffed sleeves, layered skirt, white gloves, boots
+- **Pose:** Spinning into a pose with a star-tipped wand pointed at the viewer, one leg kicked up, winking.
+- **Status:** planned
+- **Changes:** none yet
+
+## Legendary: needs an app change
+
+### gacha-31 · d1
+Champion (proposed name) · Legendary
+
+- **Outfit:** Indigo and red racing driver suit, unzipped to the waist with the sleeves tied around it, white fitted top underneath, racing boots
+- **Pose:** Standing on top of a plain winner's podium, holding a big trophy high overhead with one arm, champagne bottle in the other hand, shouting with joy.
+- **Note:** The podium has no numbers or text, and the champagne isn't spraying, so she stays one connected shape. Keep the trophy's gold flat; the app adds the Legendary shine.
+- **Status:** planned
+- **Changes:** none yet
