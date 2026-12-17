@@ -1,0 +1,195 @@
+/* Bundled font: renders every character identically on every device,
+   rather than depending on whichever Japanese font (if any) happens to
+   be installed. M PLUS 1p was chosen for clean, modern legibility with
+   no Adobe/Reserved-Font-Name entanglement in its license (plain
+   OFL, Copyright The M+ Project Authors). Subsetted to hiragana +
+   katakana + every kanji character actually used across the app's
+   kanji rows (118 characters) + 仮, so it's still only ~23KB per
+   weight instead of the multi-MB original. IMPORTANT: adding new
+   kanji to KANJI_ROWS requires re-subsetting this font to include
+   the new codepoints, or those characters will silently fall back
+   to whatever the device happens to have installed — the exact
+   inconsistency this bundled font exists to prevent. Its 500 (Medium)
+   weight is registered under the CSS weight 600, since M PLUS 1p has
+   no dedicated 600/SemiBold cut. */
+@font-face{
+  font-family:"KanaTrainer JP";
+  src:url("../fonts/MPLUS1p-Full-Regular.woff2") format("woff2");
+  font-weight:400;
+  font-display:swap;
+}
+@font-face{
+  font-family:"KanaTrainer JP";
+  src:url("../fonts/MPLUS1p-Full-Medium.woff2") format("woff2");
+  font-weight:600;
+  font-display:swap;
+}
+:root{
+  /* dark ("yozora" / night-sky) is the default theme */
+  --paper:#14181C;
+  --paper-line:#2B333A;
+  --ink:#E9E4D8;
+  --ink-soft:#9B988C;
+  --indigo:#7FA6C2;
+  --indigo-deep:#9DBEDA;
+  --hanko:#E08370;
+  --gold:#D9B45A;
+  --moss:#8FBA8E;
+  --moss-young:#5C7263;
+  --card:#1B2126;
+  --radius-sm:8px;
+  --radius:12px;
+  --radius-lg:18px;
+  --radius-pill:999px;
+}
+[data-theme="light"]{
+  --paper:#EFE9DA;
+  --paper-line:#D5CBAF;
+  --ink:#26241F;
+  --ink-soft:#5B564A;
+  --indigo:#33526B;
+  --indigo-deep:#1F3A4D;
+  --hanko:#A83F32;
+  --gold:#A8812A;
+  --moss:#5C7A5E;
+  --moss-young:#A8BFA0;
+  --card:#F7F3E8;
+}
+body{ transition:background 0.15s, color 0.15s; }
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+/* No pull-to-refresh: an accidental swipe shouldn't reload the app. */
+html,body{ overscroll-behavior-y:none; }
+body{
+  background:var(--paper);
+  color:var(--ink);
+  font-family:system-ui,sans-serif;
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+}
+.jp{ font-family:"KanaTrainer JP","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP","MS Gothic",sans-serif; }
+
+header{
+  width:100%;
+  max-width:680px;
+  padding:16px 20px 14px;
+  border-bottom:1px solid var(--paper-line);
+  position:relative;
+}
+header .title-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+}
+h1{display:flex;align-items:center;gap:10px;white-space:nowrap;margin:0;font-size:22px;line-height:1.15;font-weight:700}
+h1 .title-text{letter-spacing:-.035em}
+.kana-mark{display:grid;place-items:center;width:33px;height:33px;border-radius:8px;background:#bc503e;color:#fffbec;font-size:21px;font-weight:600}
+.title-wrap{display:flex;align-items:center;gap:8px;min-width:0}
+@media (max-width:360px){
+  header{padding-inline:12px}
+  h1{font-size:20px;gap:7px}
+}
+.back-btn{ flex-shrink:0; width:34px; height:34px; border-radius:50%; background:transparent; border:1px solid var(--paper-line); color:var(--ink); font-size:18px; line-height:1; cursor:pointer; padding:0; }
+.back-btn[hidden]{ display:none; }
+.info-btn{
+  flex-shrink:0; width:34px; height:34px; border-radius:50%;
+  background:transparent; border:1px solid var(--paper-line); color:var(--ink-soft);
+  font-size:17px; line-height:1; cursor:pointer;
+}
+.info-btn:hover{ color:var(--ink); border-color:var(--indigo); }
+.sheet-backdrop{
+  position:fixed; inset:0; z-index:50; background:rgba(0,0,0,0.5);
+  display:flex; align-items:flex-end; justify-content:center;
+}
+.sheet-backdrop[hidden]{ display:none; }
+.sheet{
+  width:100%; max-width:520px; background:var(--card); color:var(--ink);
+  border:1px solid var(--paper-line); border-radius:var(--radius-lg) var(--radius-lg) 0 0;
+  padding:22px 22px calc(22px + env(safe-area-inset-bottom));
+}
+@media (min-width:600px){
+  .sheet-backdrop{ align-items:center; }
+  .sheet{ border-radius:var(--radius-lg); }
+}
+.sheet h2{ font-size:20px; margin:0 0 10px; }
+.app-ver{ margin-top:10px; font-size:12px; color:var(--ink-soft); text-align:center; }
+.sheet ul{ margin:0 0 18px; padding-left:18px; color:var(--ink-soft); font-size:15px; line-height:1.7; }
+.default-note{ font-size:12.5px; color:var(--ink-soft); margin-top:8px; display:flex; align-items:center; gap:8px; }
+.reset-one{
+  padding:4px 10px; font-size:12.5px; background:transparent; color:var(--indigo);
+  border:1px solid var(--paper-line); border-radius:var(--radius-sm); cursor:pointer;
+}
+.field.flash{ outline:2px solid var(--indigo); outline-offset:6px; border-radius:var(--radius-sm); transition:outline-color 0.3s; }
+.row-sheet-actions{ display:flex; flex-direction:column; gap:10px; }
+.row-sheet-actions .muted-btn{ padding:14px; font-size:15px; }
+.row-lock-btn{ grid-column:1 / -1; justify-self:start; margin-top:4px; }
+.info-inline{ width:24px; height:24px; font-size:13px; margin-left:6px; vertical-align:middle; }
+.bonus-info{ margin:4px 0 12px; display:flex; flex-direction:column; gap:4px; }
+.bonus-info[hidden]{ display:none; }
+h4.adv-script{ font-size:14px; margin:22px 0 10px; color:var(--ink); }
+.adv-actions{ display:flex; flex-direction:column; gap:10px; }
+.sub-menu button.active{ color:var(--ink); font-weight:700; }
+.sub-menu button:disabled{ opacity:0.4; cursor:not-allowed; }
+.tagline{
+  margin:4px 0 0;
+  font-size:13px;
+  color:var(--ink-soft);
+}
+.menu-btn{
+  flex-shrink:0;
+  background:transparent;
+  border:1px solid var(--paper-line);
+  color:var(--ink);
+  font-size:18px;
+  line-height:1;
+  padding:8px 12px;
+  cursor:pointer;
+border-radius:var(--radius-sm);}
+.menu-panel{
+  position:absolute;
+  top:100%;
+  right:20px;
+  margin-top:6px;
+  display:flex;
+  flex-direction:column;
+  background:var(--card);
+  border:1px solid var(--paper-line);
+  min-width:210px;
+  z-index:20;
+  box-shadow:0 6px 18px rgba(0,0,0,0.25);
+border-radius:var(--radius);overflow:hidden;}
+.menu-panel[hidden]{ display:none; }
+.menu-panel button{
+  padding:16px 20px;
+  font-family:inherit;
+  background:transparent;
+  border:none;
+  border-bottom:1px solid var(--paper-line);
+  color:var(--ink-soft);
+  font-size:17px;
+  text-align:left;
+  cursor:pointer;
+}
+.menu-panel button:last-child{ border-bottom:none; }
+.menu-panel button.active{ color:var(--ink); font-weight:600; }
+.menu-panel button:hover{ background:var(--paper); }
+.theme-toggle{
+  background:transparent;
+  border:1px solid var(--paper-line);
+  color:var(--ink-soft);
+  font-size:12.5px;
+  padding:6px 12px;
+  cursor:pointer;
+  flex-shrink:0;
+}
+.theme-toggle:hover{ color:var(--ink); border-color:var(--indigo); }
+
+main{
+  width:100%;
+  max-width:680px;
+  padding:26px 20px 60px;
+  flex:1;
+}

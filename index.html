@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, interactive-widget=resizes-content">
+<title>Kana Trainer</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#14181C">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/home.css">
+<link rel="stylesheet" href="css/study.css">
+<link rel="stylesheet" href="css/stickers.css">
+<link rel="stylesheet" href="css/settings.css">
+</head>
+<body>
+
+<header>
+  <div class="title-row">
+    <div class="title-wrap">
+      <button class="back-btn" id="backBtn" type="button" aria-label="Back" hidden>←</button>
+      <h1><span class="jp kana-mark">仮</span><span class="title-text"> Kana Trainer</span><span class="title-text counter-title">Collection</span></h1>
+    </div>
+    <button id="stInfoBtn" type="button" aria-label="How pulls work" aria-haspopup="dialog">ⓘ</button>
+    <button class="menu-btn" id="menuBtn" aria-label="Menu" aria-haspopup="true" aria-expanded="false">☰</button>
+  </div>
+  <div class="menu-panel" id="menuPanel" hidden>
+    <button data-route="home">Study</button>
+    <button data-route="reference">Answer key</button>
+    <button data-route="stats">Stats</button>
+    <button data-route="stickers">Collection</button>
+    <button data-route="settings">Settings</button>
+    <button id="infoBtn" type="button" aria-haspopup="dialog">How it works</button>
+  </div>
+</header>
+
+<aside id="saveWarning" hidden role="alert"><span id="saveReason"></span>
+  <div class="io-row"><button id="saveExport">Export</button><button id="saveReload">Reload</button></div>
+</aside>
+<main id="main"></main>
+<dialog id="setSheet" aria-labelledby="setTitle">
+  <div class="album-line">
+    <h2 id="setTitle">Sets</h2>
+    <button type="button" class="album-round" id="setClose" aria-label="Close" autofocus>×</button>
+  </div>
+  <div id="setChoices"></div>
+</dialog>
+<dialog id="mixSheet" aria-labelledby="mixTitle">
+  <div class="mix-head">
+    <h2 id="mixTitle">Mixed review</h2>
+    <button id="mixClose" type="button" aria-label="Close" autofocus>×</button>
+  </div>
+  <div class="desk-tabs mix-modes" role="group" aria-label="Review type">
+    <button id="mixDue" type="button">Due</button>
+    <button id="mixPractice" type="button">Practice</button>
+  </div>
+  <p id="mixNote"></p>
+  <div id="mixOptions"></div>
+  <button class="desk-primary" id="mixStart" type="button"></button>
+</dialog>
+
+<div class="sheet-backdrop" id="infoSheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
+    <h2 id="infoTitle">How it works</h2>
+    <ul>
+      <li>Learn kana and kanji with spaced repetition.</li>
+      <li>Tap Start. New characters are shown once, then tested.</li>
+      <li>Draw, then reveal. Self-graded.</li>
+      <li>Prefer multiple choice? Set Answer format to Multiple choice. <button class="reset-one" id="infoAnswerByBtn" type="button">Open setting</button></li>
+      <li>Missed cards come back. Short sessions work best.</li>
+      <li>Rows unlock as you learn them.</li>
+      <li>Basic settings cover most needs. Advanced changes pacing.</li>
+    </ul>
+    <button class="start-btn" id="infoCloseBtn" type="button">Close</button>
+    <div class="app-ver" id="appVerRow"><span id="appVersion"></span><span id="creatorFlag"></span></div>
+  </div>
+</div>
+
+<div class="sheet-backdrop" id="stInfoSheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="stInfoTitle">
+    <h2 id="stInfoTitle">How pulls work</h2>
+    <p>A pull costs 5 tokens. Earn tokens with your first answer of the day in each script.</p>
+    <dl id="tokenRates"></dl>
+    <p>Every seventh day of your streak adds one more token.</p>
+    <h3>Duplicates</h3>
+    <p>Each repeat refunds 1 to 5 tokens based on rarity and adds one luck dot. A full row guarantees a new sticker on the next pull.</p>
+    <button class="counter-action" id="stInfoCloseBtn" type="button">Got it</button>
+  </div>
+</div>
+
+<dialog id="gachaSheet" aria-labelledby="gachaTitle" hidden>
+  <div class="counter">
+    <div class="counter-line">
+      <h2 id="gachaTitle"><span class="jp kana-mark">仮</span> Gacha</h2>
+      <button id="gachaSkip" type="button">Skip</button>
+    </div>
+    <div id="gachaStage"></div>
+    <div id="gachaWallet" class="counter-line counter-wallet"></div>
+    <button class="counter-action" id="gachaOpen" aria-live="polite" type="button" disabled></button>
+  </div>
+</dialog>
+
+<input type="file" id="importFile" accept="application/json">
+
+<script src="js/data.js"></script>
+<script src="js/progress.js"></script>
+<script src="js/study.js"></script>
+<script src="js/stickers.js"></script>
+<script src="js/interface.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
